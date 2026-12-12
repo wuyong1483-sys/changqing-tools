@@ -1,0 +1,2065 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="x-local-workbench-app" content="true">
+    <title>个人离线工具箱工作台 - Local Workbench</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class'
+        };
+    </script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+            overflow: hidden;
+        }
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e2e8f0;
+            border-radius: 9999px;
+        }
+        .dark ::-webkit-scrollbar-thumb {
+            background: #334155;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
+        .dark ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .sidebar-transition {
+            transition: width 0.22s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease, background-color 0.2s ease;
+        }
+        .tool-card-actions {
+            opacity: 0;
+            transition: opacity 0.15s ease;
+        }
+        .tool-card:hover .tool-card-actions,
+        .tool-card.active .tool-card-actions {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex select-none bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors duration-200">
+
+    <!-- ==================== 左侧导航侧边栏 ==================== -->
+    <aside id="sidebar" class="sidebar-transition w-80 bg-white dark:bg-slate-900 border-r border-slate-200/90 dark:border-slate-800 flex flex-col h-full shrink-0 z-20">
+        
+        <!-- 品牌标题区（支持直接点击编辑名称与副标题） -->
+        <div class="px-4 pt-3.5 pb-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-8 h-8 rounded-lg bg-slate-900 dark:bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                    <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <!-- 可编辑主标题 -->
+                    <div id="workspaceTitleDisplay" title="点击编辑工作台名称" class="group flex items-center gap-1 cursor-pointer rounded px-1 -mx-1 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <h1 id="workspaceTitleText" class="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight truncate">我的离线工具箱</h1>
+                        <i data-lucide="pencil" class="w-3 h-3 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"></i>
+                    </div>
+                    <input type="text" id="workspaceTitleInput" maxlength="24" class="hidden w-full text-sm font-bold text-slate-900 dark:text-white bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 focus:outline-none">
+
+                    <!-- 可编辑副标题 -->
+                    <div id="workspaceSubtitleDisplay" title="点击编辑副标题说明" class="group flex items-center gap-1 cursor-pointer rounded px-1 -mx-1 mt-0.5 hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        <p id="workspaceSubtitleText" class="text-[11px] text-slate-400 dark:text-slate-400 truncate">Local Workbench · 纯本地运行</p>
+                        <i data-lucide="pencil" class="w-2.5 h-2.5 text-slate-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0"></i>
+                    </div>
+                    <input type="text" id="workspaceSubtitleInput" maxlength="40" class="hidden w-full text-[11px] text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded px-1.5 py-0.5 mt-0.5 focus:outline-none">
+                </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+                <button id="btnThemeToggleSidebar" title="切换白天 / 黑夜模式" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition">
+                    <i data-lucide="moon" class="w-3.5 h-3.5 block dark:hidden"></i>
+                    <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block text-amber-400"></i>
+                </button>
+                <button id="btnResetDefault" title="恢复默认预置清单" class="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition">
+                    <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 顶部显眼快捷操作区（上移自底部） -->
+        <div class="px-3.5 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 space-y-2">
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="btnOpenAddModal" class="py-2 px-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white active:scale-[0.99] text-white dark:text-slate-900 text-xs font-semibold rounded-lg shadow-xs transition flex items-center justify-center gap-1.5">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>收录新工具</span>
+                </button>
+                <button id="btnScanDirectory" class="py-2 px-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-semibold rounded-lg shadow-xs transition flex items-center justify-center gap-1.5" title="扫描本地文件夹批量收录 HTML 工具">
+                    <i data-lucide="folder-search" class="w-3.5 h-3.5"></i>
+                    <span>扫描目录</span>
+                </button>
+                <input type="file" id="fallbackDirectoryInput" webkitdirectory directory multiple class="hidden">
+            </div>
+
+            <div class="grid grid-cols-2 gap-1.5">
+                <button id="btnExportJson" class="py-1.5 px-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/90 dark:border-slate-700 text-[11px] font-medium rounded-lg transition flex items-center justify-center gap-1">
+                    <i data-lucide="download" class="w-3 h-3"></i>
+                    <span>导出备份</span>
+                </button>
+                <button id="btnImportJsonTrigger" class="py-1.5 px-2.5 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200/90 dark:border-slate-700 text-[11px] font-medium rounded-lg transition flex items-center justify-center gap-1">
+                    <i data-lucide="upload" class="w-3 h-3"></i>
+                    <span>导入恢复</span>
+                </button>
+                <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden">
+            </div>
+        </div>
+
+        <!-- 搜索与分类下拉筛选区 -->
+        <div class="px-3.5 pt-3 pb-3 space-y-2.5 border-b border-slate-100 dark:border-slate-800">
+            <!-- 搜索框 -->
+            <div class="relative">
+                <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                <input type="text" id="searchInput" placeholder="搜索工具名称、分类或简介..." 
+                    class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800/80 focus:bg-white dark:focus:bg-slate-950 border border-transparent focus:border-slate-300 dark:focus:border-slate-700 rounded-lg focus:outline-none transition text-slate-800 dark:text-slate-100 placeholder:text-slate-400">
+                <button id="btnClearSearch" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
+
+            <!-- 分类下拉选择器 + 分类管理按钮 -->
+            <div class="flex items-center gap-1.5">
+                <div class="relative flex-1">
+                    <select id="categoryFilterSelect" class="w-full appearance-none pl-3 pr-8 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100/80 dark:hover:bg-slate-700/80 border border-slate-200/90 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-900 focus:border-slate-400 dark:focus:border-slate-600 focus:outline-none transition cursor-pointer">
+                        <!-- 由 JS 动态渲染带数量统计的选项 -->
+                    </select>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
+                </div>
+                <button id="btnOpenCategoryManager" title="管理自定义分类（新增/重命名/删除）" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200/90 dark:border-slate-700 rounded-lg transition shrink-0">
+                    <i data-lucide="folder-cog" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- 工具列表容器 -->
+        <div id="toolListContainer" class="flex-1 overflow-y-auto px-2.5 py-2 space-y-1">
+            <!-- 由 JS 动态渲染工具卡片 -->
+        </div>
+    </aside>
+
+    <!-- ==================== 右侧主工作视口 ==================== -->
+    <main class="flex-1 flex flex-col h-full min-w-0 bg-slate-50 dark:bg-slate-950 relative transition-colors duration-200">
+        
+        <!-- 顶部控制栏 -->
+        <header class="h-13 px-4 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200/90 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 z-10 transition-colors duration-200">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <button id="btnToggleSidebar" title="收起/展开侧边栏（专注模式）" class="p-1.5 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition shrink-0">
+                    <i data-lucide="panel-left" class="w-4 h-4"></i>
+                </button>
+
+                <div class="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 shrink-0"></div>
+
+                <div id="activeToolHeaderInfo" class="flex items-center gap-2.5 min-w-0">
+                    <span id="headerToolIcon" class="text-lg leading-none shrink-0">🧰</span>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h2 id="headerToolTitle" class="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">请选择左侧工具</h2>
+                            <span id="headerToolModeBadge" class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shrink-0">
+                                就绪
+                            </span>
+                        </div>
+                        <p id="headerToolDesc" class="text-[11px] text-slate-400 truncate hidden sm:block">点击左侧导航栏中的任意工具即可在此全屏运行</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧工具运行控制按钮 + 主题切换 -->
+            <div id="activeToolControls" class="flex items-center gap-1.5 shrink-0">
+                <button id="btnThemeToggleHeader" class="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100/80 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 rounded-lg transition" title="切换白天模式 / 黑夜模式">
+                    <i data-lucide="moon" class="w-3.5 h-3.5 block dark:hidden text-slate-700"></i>
+                    <i data-lucide="sun" class="w-3.5 h-3.5 hidden dark:block text-amber-400"></i>
+                    <span class="hidden md:inline dark:hidden">黑夜模式</span>
+                    <span class="hidden dark:md:inline">白天模式</span>
+                </button>
+
+                <div class="h-4 w-[1px] bg-slate-200 dark:bg-slate-700 mx-0.5 hidden sm:block"></div>
+
+                <button id="btnEditCurrentTool" class="hidden sm:flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition" title="编辑当前工具配置或切换加载模式">
+                    <i data-lucide="settings-2" class="w-3.5 h-3.5"></i>
+                    <span>配置/模式</span>
+                </button>
+                <button id="btnReloadTool" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition" title="重新加载当前工具">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                    <span class="hidden md:inline">刷新</span>
+                </button>
+                <button id="btnOpenNewTab" class="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 rounded-lg transition" title="在浏览器新标签页独立全屏打开">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">新标签页打开</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- 工具运行视口容器 -->
+        <div class="flex-1 relative w-full h-full overflow-hidden bg-slate-100/60 dark:bg-slate-950">
+            
+            <!-- 1. 空状态欢迎页 -->
+            <div id="emptyViewportState" class="hidden absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+                <div class="w-14 h-14 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs flex items-center justify-center text-2xl mb-4">
+                    🧰
+                </div>
+                <h3 class="text-base font-bold text-slate-800 dark:text-slate-100 mb-1">欢迎使用个人离线工具箱工作台</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md leading-relaxed mb-5">
+                    在左侧选择已收录的工具开始使用，或点击顶部「扫描目录」自动检索本地文件夹并批量收录 HTML 单文件工具。
+                </p>
+                <div class="flex flex-wrap items-center justify-center gap-2.5">
+                    <button onclick="triggerDirectoryScan()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5">
+                        <i data-lucide="folder-search" class="w-3.5 h-3.5"></i>
+                        <span>扫描本地文件夹</span>
+                    </button>
+                    <button onclick="openToolModal()" class="px-4 py-2 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>手动收录新工具</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. 相对路径文件缺失/加载异常友好引导卡片 -->
+            <div id="fileMissingOverlay" class="hidden absolute inset-0 z-10 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-xs flex items-center justify-center p-6">
+                <div class="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+                    <div class="flex items-start gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                            <i data-lucide="file-warning" class="w-5 h-5"></i>
+                        </div>
+                        <div class="space-y-1">
+                            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">未在对应路径找到本地 HTML 文件</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                                当前工具配置为相对路径加载：<code id="missingFilePathText" class="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 rounded font-mono text-[11px]">./wechat_gif_maker.html</code>，但浏览器未能加载到该文件。
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl p-3.5 space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                        <div class="font-semibold text-slate-800 dark:text-slate-100">💡 两种快速解决方法：</div>
+                        <ul class="list-disc list-inside space-y-1.5 text-[11px] leading-relaxed">
+                            <li><strong>方法一（同目录放置）：</strong>将对应的 <code class="bg-white dark:bg-slate-900 px-1 py-0.5 border border-slate-200 dark:border-slate-700 rounded font-mono">.html</code> 文件放入与本工作台（<code class="font-mono">local_workbench.html</code>）相同的文件夹中，然后点击上方「刷新」。</li>
+                            <li><strong>方法二（源码内嵌模式，推荐）：</strong>点击下方按钮切换为「HTML 源码内嵌模式」，直接选择或粘贴该工具的 HTML 代码存入工作台，从此无需维护外部文件。</li>
+                        </ul>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+                        <button id="btnRetryLoadFrame" class="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-lg transition">
+                            我已放入文件，重新加载
+                        </button>
+                        <button id="btnSwitchToInlineMode" class="px-4 py-2 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5">
+                            <i data-lucide="file-code-2" class="w-3.5 h-3.5"></i>
+                            <span>导入 HTML 文件转为内嵌模式</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. 核心内嵌工具运行沙箱 iframe -->
+            <iframe id="toolViewportFrame" class="w-full h-full border-0 bg-white block" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads allow-modals allow-popups"></iframe>
+        </div>
+    </main>
+
+    <!-- ==================== 弹窗 1：新增 / 编辑工具 Modal ==================== -->
+    <div id="toolModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+            
+            <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <h3 id="modalTitleText" class="text-sm font-bold text-slate-900 dark:text-slate-100">收录新工具</h3>
+                <button id="btnCloseModal" class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 overflow-y-auto space-y-4 text-xs">
+                <!-- 图标与名称 -->
+                <div class="grid grid-cols-12 gap-3">
+                    <div class="col-span-3">
+                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Emoji 图标</label>
+                        <input type="text" id="inputToolIcon" value="🛠️" maxlength="4" class="w-full text-center text-lg py-1.5 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 dark:focus:border-slate-500 focus:outline-none">
+                    </div>
+                    <div class="col-span-9">
+                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">工具名称 <span class="text-rose-500">*</span></label>
+                        <input type="text" id="inputToolName" placeholder="例如：抖音视频转微信动态表情包" class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 dark:focus:border-slate-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- 快捷 Emoji 选择栏 -->
+                <div>
+                    <span class="text-[11px] text-slate-400 block mb-1.5">快捷选择图标：</span>
+                    <div id="emojiPickerBar" class="flex flex-wrap gap-1.5"></div>
+                </div>
+
+                <!-- 所属分类下拉选择 + 新建分类 + 简介 -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="font-semibold text-slate-700 dark:text-slate-300">所属分类</label>
+                            <button type="button" id="btnToggleQuickAddCat" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 hover:text-emerald-700">
+                                + 新建分类
+                            </button>
+                        </div>
+                        <div id="selectCatWrapper" class="relative">
+                            <select id="selectToolCategory" class="w-full appearance-none pl-3 pr-8 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 focus:outline-none cursor-pointer font-medium text-slate-800 dark:text-slate-100">
+                                <!-- 由 JS 动态填充分类选项 -->
+                            </select>
+                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"></i>
+                        </div>
+                        <div id="quickNewCatWrapper" class="hidden flex items-center gap-1.5">
+                            <input type="text" id="inputQuickNewCat" placeholder="输入新分类名称..." class="flex-1 px-2.5 py-2 bg-white dark:bg-slate-950 border border-emerald-400 rounded-lg text-slate-900 dark:text-slate-100 focus:outline-none">
+                            <button type="button" id="btnConfirmQuickCat" class="px-2.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shrink-0">确定</button>
+                            <button type="button" id="btnCancelQuickCat" class="px-2 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-600 dark:text-slate-300 rounded-lg shrink-0">取消</button>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">一句话简介</label>
+                        <input type="text" id="inputToolDesc" placeholder="简要描述工具用途..." class="w-full px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- 双模式加载引擎切换 -->
+                <div class="pt-1 border-t border-slate-100 dark:border-slate-800 space-y-3">
+                    <label class="block font-semibold text-slate-700 dark:text-slate-300">加载运行模式（双引擎支持）</label>
+                    
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button type="button" id="btnModePath" class="mode-switch-btn p-3 rounded-xl border-2 border-slate-900 dark:border-emerald-500 bg-slate-50 dark:bg-slate-800 text-left transition">
+                            <div class="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
+                                <i data-lucide="folder-symlink" class="w-4 h-4 text-blue-600 dark:text-blue-400"></i>
+                                <span>相对路径加载 (src)</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">适合将多个 HTML 放在同文件夹下，修改外部文件自动同步</p>
+                        </button>
+
+                        <button type="button" id="btnModeCode" class="mode-switch-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition">
+                            <div class="flex items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
+                                <i data-lucide="file-code-2" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+                                <span>HTML 源码内嵌 (srcdoc)</span>
+                            </div>
+                            <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">直接导入或粘贴完整代码存入工作台，无惧本地跨域限制</p>
+                        </button>
+                    </div>
+
+                    <!-- 模式 A 输入区：相对路径 -->
+                    <div id="panelModePath" class="space-y-1.5">
+                        <label class="block font-medium text-slate-600 dark:text-slate-400">本地相对路径或网址</label>
+                        <input type="text" id="inputToolPath" placeholder="./wechat_gif_maker.html" class="w-full px-3 py-2 font-mono text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 focus:outline-none">
+                        <p class="text-[11px] text-slate-400">示例：<code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">./wechat_gif_maker.html</code>（与本工作台同目录）或 <code class="bg-slate-100 dark:bg-slate-800 px-1 rounded">./tools/demo.html</code></p>
+                    </div>
+
+                    <!-- 模式 B 输入区：HTML 源码内嵌 -->
+                    <div id="panelModeCode" class="hidden space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="font-medium text-slate-600 dark:text-slate-400">完整 HTML 源码</label>
+                            <div>
+                                <input type="file" id="importHtmlFileInput" accept=".html,.htm,text/html" class="hidden">
+                                <button type="button" id="btnPickLocalHtmlFile" class="px-2.5 py-1 bg-emerald-50 dark:bg-emerald-500/10 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 rounded-md text-[11px] font-semibold transition inline-flex items-center gap-1">
+                                    <i data-lucide="file-up" class="w-3 h-3"></i>
+                                    <span>选择本地 .html 文件一键导入源码</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <textarea id="inputToolCode" rows="6" placeholder="在此粘贴完整的 <!DOCTYPE html>...</html> 代码，或将本地 .html 文件直接拖入此文本框..." 
+                            class="w-full p-3 font-mono text-[11px] bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-950 focus:border-slate-400 focus:outline-none leading-relaxed"></textarea>
+                        <div class="flex justify-between text-[11px] text-slate-400">
+                            <span>代码将保存在浏览器 localStorage 中，建议定期导出备份</span>
+                            <span id="codeSizeIndicator">0 字符</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+                <button id="btnCancelModal" class="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-lg transition">
+                    取消
+                </button>
+                <button id="btnSaveTool" class="px-5 py-2 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
+                    保存工具
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 弹窗 2：自定义分类管理 Modal ==================== -->
+    <div id="categoryManagerModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
+            <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                    <i data-lucide="folder-cog" class="w-4 h-4 text-slate-700 dark:text-slate-300"></i>
+                    <span>管理自定义分类</span>
+                </h3>
+                <button id="btnCloseCatManager" class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/50 flex items-center gap-2 shrink-0">
+                <input type="text" id="inputNewCategoryGlobal" placeholder="输入新分类名称（如：AI 提示词）..." class="flex-1 px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 focus:border-slate-400 focus:outline-none">
+                <button id="btnAddCategoryGlobal" class="px-3.5 py-2 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition shrink-0">
+                    添加分类
+                </button>
+            </div>
+
+            <div id="categoryManagerList" class="p-4 overflow-y-auto space-y-2 flex-1">
+                <!-- 由 JS 动态渲染分类编辑列表 -->
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex justify-end shrink-0">
+                <button id="btnDoneCatManager" class="px-4 py-1.5 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 text-xs font-semibold rounded-lg transition">
+                    完成
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 弹窗 3：智能目录扫描批量导入 Modal ==================== -->
+    <div id="scanResultModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+            
+            <div class="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                        <i data-lucide="folder-search" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">目录扫描结果 · 批量收录 HTML 工具</h3>
+                        <p id="scanRootFolderSubtitle" class="text-[11px] text-slate-400">正在解析目录结构...</p>
+                    </div>
+                </div>
+                <button id="btnCloseScanModal" class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="px-5 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <div id="scanStrategyBanner" class="flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200">
+                </div>
+
+                <div class="flex items-center bg-slate-200/70 dark:bg-slate-800 p-0.5 rounded-lg text-[11px] font-semibold">
+                    <button type="button" id="btnScanScopeRoot" class="px-2.5 py-1 rounded-md transition">
+                        仅看首层 (<span id="countRootFiles">0</span>)
+                    </button>
+                    <button type="button" id="btnScanScopeRecursive" class="px-2.5 py-1 rounded-md transition">
+                        递归全部子目录 (<span id="countAllFiles">0</span>)
+                    </button>
+                </div>
+            </div>
+
+            <div class="px-5 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 shrink-0 text-xs">
+                <label class="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                    <input type="checkbox" id="scanSelectAllCheckbox" checked class="rounded accent-emerald-600 w-3.5 h-3.5">
+                    <span>全选可导入项 (<span id="scanSelectedCount">0</span>)</span>
+                </label>
+
+                <div class="flex items-center gap-2">
+                    <span class="text-slate-500 dark:text-slate-400">批量入库模式：</span>
+                    <select id="scanImportModeSelect" class="px-2.5 py-1 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:border-slate-400">
+                        <option value="code" selected>HTML 源码内嵌存储（推荐，无惧路径变动）</option>
+                        <option value="path">相对路径加载（./目录结构路径）</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="scanFileListContainer" class="flex-1 overflow-y-auto p-4 space-y-2 bg-slate-50/40 dark:bg-slate-950/60">
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                <button type="button" id="btnRescanAnotherDir" class="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-lg transition inline-flex items-center gap-1.5">
+                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+                    <span>重新选择目录</span>
+                </button>
+                <div class="flex items-center gap-2">
+                    <button type="button" id="btnCancelScanModal" class="px-4 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-lg transition">
+                        取消
+                    </button>
+                    <button type="button" id="btnConfirmBatchImport" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg shadow-xs transition inline-flex items-center gap-1.5">
+                        <i data-lucide="check" class="w-3.5 h-3.5"></i>
+                        <span>一键批量收录 (<span id="btnImportCountNum">0</span>)</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 弹窗 4：重复工具提示弹窗 Modal ==================== -->
+    <div id="duplicateModal" class="hidden fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                        <i data-lucide="copy-check" class="w-4 h-4"></i>
+                    </div>
+                    <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">检测到重复工具</h3>
+                </div>
+                <button id="btnCloseDuplicateModal" class="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-3.5 text-xs">
+                <p id="duplicateModalMessage" class="text-sm font-semibold text-slate-800 dark:text-slate-100 leading-relaxed">
+                    该工具已经存在，名字是：【未命名工具】
+                </p>
+
+                <div id="duplicateExistingCard" class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700 flex items-center gap-3">
+                    <div id="dupExistingIcon" class="w-9 h-9 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 flex items-center justify-center text-lg shrink-0">
+                        🛠️
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <div id="dupExistingName" class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">工具名称</div>
+                        <div id="dupExistingMeta" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">分类 · 模式</div>
+                    </div>
+                </div>
+
+                <p id="duplicateSubHint" class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    系统通过比对 HTML 源码内容发现两者代码完全一致（即使文件名不同），已自动拦截重复收录。
+                </p>
+            </div>
+
+            <div class="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+                <button type="button" id="btnForceSaveDuplicate" class="hidden text-[11px] text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 underline transition">
+                    仍作为新副本保存
+                </button>
+                <div class="flex items-center gap-2 ml-auto">
+                    <button type="button" id="btnCancelDuplicateModal" class="px-3.5 py-2 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-lg transition">
+                        取消
+                    </button>
+                    <button type="button" id="btnLocateDuplicateTool" class="px-4 py-2 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition">
+                        知道了（定位到该工具）
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 全局轻提示 Toast -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-200">
+        <div class="bg-slate-900 dark:bg-slate-800 text-white text-xs font-medium px-3.5 py-2.5 rounded-xl shadow-lg border border-slate-700/80 flex items-center gap-2">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i>
+            <span id="toastText">操作成功</span>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // ==================== 默认分类与默认工具（初始为空，不预装内置工具） ====================
+        const DEFAULT_CATEGORIES = ['媒体创作', '办公效率', '实用小工具', '开发辅助'];
+
+        const DEFAULT_TOOLS = [];
+
+        const QUICK_EMOJIS = ['🎬', '📄', '📊', '🧹', '🛠️', '🎨', '✂️', '📦', '🔍', '⚡', '🤖', '📝', '🎵', '🖼️', '📎', '💡'];
+        const STORAGE_TOOLS_KEY = 'local_workbench_tools_v4';
+        const STORAGE_CATS_KEY = 'local_workbench_categories_v4';
+        const STORAGE_ACTIVE_KEY = 'local_workbench_active_id_v4';
+        const STORAGE_BRAND_KEY = 'local_workbench_brand_v4';
+        const STORAGE_THEME_KEY = 'local_workbench_theme_v4';
+
+        // ==================== 全局状态 ====================
+        const state = {
+            brandTitle: '我的离线工具箱',
+            brandSubtitle: 'Local Workbench · 纯本地运行',
+            theme: 'light',
+            tools: [],
+            categories: [...DEFAULT_CATEGORIES],
+            activeToolId: null,
+            selectedCategory: '__ALL__',
+            searchQuery: '',
+            sidebarCollapsed: false,
+            editingToolId: null,
+            modalMode: 'path',
+            pendingDuplicatePayload: null,
+            scanData: {
+                rootName: '',
+                rootFiles: [],
+                allFiles: [],
+                usedRecursiveFallback: false,
+                scope: 'root'
+            }
+        };
+
+        // ==================== DOM 元素引用 ====================
+        const els = {
+            sidebar: document.getElementById('sidebar'),
+            btnToggleSidebar: document.getElementById('btnToggleSidebar'),
+            btnThemeToggleSidebar: document.getElementById('btnThemeToggleSidebar'),
+            btnThemeToggleHeader: document.getElementById('btnThemeToggleHeader'),
+            btnResetDefault: document.getElementById('btnResetDefault'),
+            // 可编辑工作台标题
+            workspaceTitleDisplay: document.getElementById('workspaceTitleDisplay'),
+            workspaceTitleText: document.getElementById('workspaceTitleText'),
+            workspaceTitleInput: document.getElementById('workspaceTitleInput'),
+            workspaceSubtitleDisplay: document.getElementById('workspaceSubtitleDisplay'),
+            workspaceSubtitleText: document.getElementById('workspaceSubtitleText'),
+            workspaceSubtitleInput: document.getElementById('workspaceSubtitleInput'),
+            // 快捷操作
+            btnOpenAddModal: document.getElementById('btnOpenAddModal'),
+            btnScanDirectory: document.getElementById('btnScanDirectory'),
+            fallbackDirectoryInput: document.getElementById('fallbackDirectoryInput'),
+            btnExportJson: document.getElementById('btnExportJson'),
+            btnImportJsonTrigger: document.getElementById('btnImportJsonTrigger'),
+            importJsonInput: document.getElementById('importJsonInput'),
+            // 搜索与分类下拉
+            searchInput: document.getElementById('searchInput'),
+            btnClearSearch: document.getElementById('btnClearSearch'),
+            categoryFilterSelect: document.getElementById('categoryFilterSelect'),
+            btnOpenCategoryManager: document.getElementById('btnOpenCategoryManager'),
+            toolListContainer: document.getElementById('toolListContainer'),
+            // 主视口顶栏与容器
+            headerToolIcon: document.getElementById('headerToolIcon'),
+            headerToolTitle: document.getElementById('headerToolTitle'),
+            headerToolModeBadge: document.getElementById('headerToolModeBadge'),
+            headerToolDesc: document.getElementById('headerToolDesc'),
+            btnEditCurrentTool: document.getElementById('btnEditCurrentTool'),
+            btnReloadTool: document.getElementById('btnReloadTool'),
+            btnOpenNewTab: document.getElementById('btnOpenNewTab'),
+            emptyViewportState: document.getElementById('emptyViewportState'),
+            fileMissingOverlay: document.getElementById('fileMissingOverlay'),
+            missingFilePathText: document.getElementById('missingFilePathText'),
+            btnRetryLoadFrame: document.getElementById('btnRetryLoadFrame'),
+            btnSwitchToInlineMode: document.getElementById('btnSwitchToInlineMode'),
+            toolViewportFrame: document.getElementById('toolViewportFrame'),
+            // 新增/编辑工具弹窗
+            toolModal: document.getElementById('toolModal'),
+            modalTitleText: document.getElementById('modalTitleText'),
+            btnCloseModal: document.getElementById('btnCloseModal'),
+            btnCancelModal: document.getElementById('btnCancelModal'),
+            btnSaveTool: document.getElementById('btnSaveTool'),
+            inputToolIcon: document.getElementById('inputToolIcon'),
+            inputToolName: document.getElementById('inputToolName'),
+            emojiPickerBar: document.getElementById('emojiPickerBar'),
+            btnToggleQuickAddCat: document.getElementById('btnToggleQuickAddCat'),
+            selectCatWrapper: document.getElementById('selectCatWrapper'),
+            selectToolCategory: document.getElementById('selectToolCategory'),
+            quickNewCatWrapper: document.getElementById('quickNewCatWrapper'),
+            inputQuickNewCat: document.getElementById('inputQuickNewCat'),
+            btnConfirmQuickCat: document.getElementById('btnConfirmQuickCat'),
+            btnCancelQuickCat: document.getElementById('btnCancelQuickCat'),
+            inputToolDesc: document.getElementById('inputToolDesc'),
+            btnModePath: document.getElementById('btnModePath'),
+            btnModeCode: document.getElementById('btnModeCode'),
+            panelModePath: document.getElementById('panelModePath'),
+            panelModeCode: document.getElementById('panelModeCode'),
+            inputToolPath: document.getElementById('inputToolPath'),
+            importHtmlFileInput: document.getElementById('importHtmlFileInput'),
+            btnPickLocalHtmlFile: document.getElementById('btnPickLocalHtmlFile'),
+            inputToolCode: document.getElementById('inputToolCode'),
+            codeSizeIndicator: document.getElementById('codeSizeIndicator'),
+            // 自定义分类管理弹窗
+            categoryManagerModal: document.getElementById('categoryManagerModal'),
+            btnCloseCatManager: document.getElementById('btnCloseCatManager'),
+            btnDoneCatManager: document.getElementById('btnDoneCatManager'),
+            inputNewCategoryGlobal: document.getElementById('inputNewCategoryGlobal'),
+            btnAddCategoryGlobal: document.getElementById('btnAddCategoryGlobal'),
+            categoryManagerList: document.getElementById('categoryManagerList'),
+            // 目录扫描批量导入弹窗
+            scanResultModal: document.getElementById('scanResultModal'),
+            scanRootFolderSubtitle: document.getElementById('scanRootFolderSubtitle'),
+            btnCloseScanModal: document.getElementById('btnCloseScanModal'),
+            btnCancelScanModal: document.getElementById('btnCancelScanModal'),
+            btnRescanAnotherDir: document.getElementById('btnRescanAnotherDir'),
+            scanStrategyBanner: document.getElementById('scanStrategyBanner'),
+            btnScanScopeRoot: document.getElementById('btnScanScopeRoot'),
+            btnScanScopeRecursive: document.getElementById('btnScanScopeRecursive'),
+            countRootFiles: document.getElementById('countRootFiles'),
+            countAllFiles: document.getElementById('countAllFiles'),
+            scanSelectAllCheckbox: document.getElementById('scanSelectAllCheckbox'),
+            scanSelectedCount: document.getElementById('scanSelectedCount'),
+            scanImportModeSelect: document.getElementById('scanImportModeSelect'),
+            scanFileListContainer: document.getElementById('scanFileListContainer'),
+            btnConfirmBatchImport: document.getElementById('btnConfirmBatchImport'),
+            btnImportCountNum: document.getElementById('btnImportCountNum'),
+            // 重复工具提示弹窗
+            duplicateModal: document.getElementById('duplicateModal'),
+            btnCloseDuplicateModal: document.getElementById('btnCloseDuplicateModal'),
+            btnCancelDuplicateModal: document.getElementById('btnCancelDuplicateModal'),
+            duplicateModalMessage: document.getElementById('duplicateModalMessage'),
+            dupExistingIcon: document.getElementById('dupExistingIcon'),
+            dupExistingName: document.getElementById('dupExistingName'),
+            dupExistingMeta: document.getElementById('dupExistingMeta'),
+            duplicateSubHint: document.getElementById('duplicateSubHint'),
+            btnForceSaveDuplicate: document.getElementById('btnForceSaveDuplicate'),
+            btnLocateDuplicateTool: document.getElementById('btnLocateDuplicateTool'),
+            // 轻提示
+            toastContainer: document.getElementById('toastContainer'),
+            toastText: document.getElementById('toastText')
+        };
+
+        // ==================== 初始化与本地数据持久化 ====================
+        function applyTheme(themeName) {
+            state.theme = themeName === 'dark' ? 'dark' : 'light';
+            if (state.theme === 'dark') {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            try {
+                localStorage.setItem(STORAGE_THEME_KEY, state.theme);
+            } catch (e) {}
+            lucide.createIcons();
+        }
+
+        function toggleTheme() {
+            const next = state.theme === 'dark' ? 'light' : 'dark';
+            applyTheme(next);
+            showToast(next === 'dark' ? '已切换至黑夜模式' : '已切换至白天模式');
+        }
+
+        function renderBrandHeader() {
+            els.workspaceTitleText.textContent = state.brandTitle;
+            els.workspaceSubtitleText.textContent = state.brandSubtitle;
+        }
+
+        function initAppData() {
+            try {
+                // 恢复主题设置
+                const savedTheme = localStorage.getItem(STORAGE_THEME_KEY);
+                if (savedTheme === 'dark' || savedTheme === 'light') {
+                    applyTheme(savedTheme);
+                } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                    applyTheme('dark');
+                } else {
+                    applyTheme('light');
+                }
+
+                // 恢复自定义工作台标题与副标题
+                const rawBrand = localStorage.getItem(STORAGE_BRAND_KEY);
+                if (rawBrand) {
+                    const parsedBrand = JSON.parse(rawBrand);
+                    if (parsedBrand.title) state.brandTitle = parsedBrand.title;
+                    if (parsedBrand.subtitle) state.brandSubtitle = parsedBrand.subtitle;
+                }
+                renderBrandHeader();
+
+                const rawTools = localStorage.getItem(STORAGE_TOOLS_KEY);
+                if (rawTools) {
+                    const parsed = JSON.parse(rawTools);
+                    state.tools = Array.isArray(parsed) ? parsed : [];
+                } else {
+                    state.tools = [];
+                }
+
+                const rawCats = localStorage.getItem(STORAGE_CATS_KEY);
+                let savedCats = rawCats ? JSON.parse(rawCats) : structuredClone(DEFAULT_CATEGORIES);
+                if (!Array.isArray(savedCats) || savedCats.length === 0) {
+                    savedCats = structuredClone(DEFAULT_CATEGORIES);
+                }
+                // 确保工具中已有的分类都在分类库中
+                state.tools.forEach(t => {
+                    if (t.category && !savedCats.includes(t.category)) {
+                        savedCats.push(t.category);
+                    }
+                });
+                state.categories = savedCats;
+
+                const savedActiveId = localStorage.getItem(STORAGE_ACTIVE_KEY);
+                if (savedActiveId && state.tools.some(t => t.id === savedActiveId)) {
+                    state.activeToolId = savedActiveId;
+                } else if (state.tools.length > 0) {
+                    state.activeToolId = state.tools[0].id;
+                } else {
+                    state.activeToolId = null;
+                }
+
+                saveAppData();
+            } catch (err) {
+                console.error('初始化存储失败:', err);
+                state.tools = [];
+                state.categories = structuredClone(DEFAULT_CATEGORIES);
+                state.activeToolId = null;
+            }
+        }
+
+        function saveAppData() {
+            try {
+                localStorage.setItem(STORAGE_TOOLS_KEY, JSON.stringify(state.tools));
+                localStorage.setItem(STORAGE_CATS_KEY, JSON.stringify(state.categories));
+                localStorage.setItem(STORAGE_BRAND_KEY, JSON.stringify({
+                    title: state.brandTitle,
+                    subtitle: state.brandSubtitle
+                }));
+                if (state.activeToolId) {
+                    localStorage.setItem(STORAGE_ACTIVE_KEY, state.activeToolId);
+                } else {
+                    localStorage.removeItem(STORAGE_ACTIVE_KEY);
+                }
+            } catch (err) {
+                showToast('保存失败：浏览器 localStorage 存储空间可能已满');
+            }
+        }
+
+        function ensureCategoryExists(catName) {
+            const clean = (catName || '').trim();
+            if (!clean) return '实用小工具';
+            if (!state.categories.includes(clean)) {
+                state.categories.push(clean);
+            }
+            return clean;
+        }
+
+        // ==================== 可编辑工作台标题与副标题 ====================
+        function startEditingBrand(type) {
+            if (type === 'title') {
+                els.workspaceTitleDisplay.classList.add('hidden');
+                els.workspaceTitleInput.classList.remove('hidden');
+                els.workspaceTitleInput.value = state.brandTitle;
+                els.workspaceTitleInput.focus();
+                els.workspaceTitleInput.select();
+            } else {
+                els.workspaceSubtitleDisplay.classList.add('hidden');
+                els.workspaceSubtitleInput.classList.remove('hidden');
+                els.workspaceSubtitleInput.value = state.brandSubtitle;
+                els.workspaceSubtitleInput.focus();
+                els.workspaceSubtitleInput.select();
+            }
+        }
+
+        function finishEditingBrand(type) {
+            if (type === 'title') {
+                const val = els.workspaceTitleInput.value.trim();
+                if (val) state.brandTitle = val;
+                els.workspaceTitleInput.classList.add('hidden');
+                els.workspaceTitleDisplay.classList.remove('hidden');
+            } else {
+                const val = els.workspaceSubtitleInput.value.trim();
+                if (val) state.brandSubtitle = val;
+                els.workspaceSubtitleInput.classList.add('hidden');
+                els.workspaceSubtitleDisplay.classList.remove('hidden');
+            }
+            renderBrandHeader();
+            saveAppData();
+        }
+
+        els.workspaceTitleDisplay.addEventListener('click', () => startEditingBrand('title'));
+        els.workspaceTitleInput.addEventListener('blur', () => finishEditingBrand('title'));
+        els.workspaceTitleInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') finishEditingBrand('title');
+            if (e.key === 'Escape') {
+                els.workspaceTitleInput.classList.add('hidden');
+                els.workspaceTitleDisplay.classList.remove('hidden');
+            }
+        });
+
+        els.workspaceSubtitleDisplay.addEventListener('click', () => startEditingBrand('subtitle'));
+        els.workspaceSubtitleInput.addEventListener('blur', () => finishEditingBrand('subtitle'));
+        els.workspaceSubtitleInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') finishEditingBrand('subtitle');
+            if (e.key === 'Escape') {
+                els.workspaceSubtitleInput.classList.add('hidden');
+                els.workspaceSubtitleDisplay.classList.remove('hidden');
+            }
+        });
+
+        // ==================== HTML 代码指纹归一化与重复工具检测 ====================
+        function isWorkbenchHtmlFile(code, fileName = '') {
+            if (!code || typeof code !== 'string') return false;
+            // 检测专属 meta 标记或历史版本工作台核心特征结构（兼容旧版 workbench.html）
+            if (code.includes('name="x-local-workbench-app"') || code.includes("name='x-local-workbench-app'")) {
+                return true;
+            }
+            const hasWorkbenchSignature =
+                code.includes('local_workbench_tools_v') &&
+                code.includes('id="toolViewportFrame"') &&
+                code.includes('id="scanResultModal"');
+            return hasWorkbenchSignature;
+        }
+
+        function normalizeHtmlCode(code) {
+            if (!code || typeof code !== 'string') return '';
+            return code.replace(/\r\n/g, '\n').trim();
+        }
+
+        function findDuplicateToolByCode(code, excludeToolId = null) {
+            const norm = normalizeHtmlCode(code);
+            if (!norm) return null;
+            return state.tools.find(t => t.id !== excludeToolId && t.mode === 'code' && normalizeHtmlCode(t.code) === norm) || null;
+        }
+
+        function showDuplicateToolAlert(existingTool, options = {}) {
+            const { allowForceSave = false, pendingPayload = null, customHint = '' } = options;
+            state.pendingDuplicatePayload = allowForceSave ? pendingPayload : null;
+
+            els.duplicateModalMessage.textContent = `该工具已经存在，名字是：【${existingTool.name}】`;
+            els.dupExistingIcon.textContent = existingTool.icon || '🛠️';
+            els.dupExistingName.textContent = existingTool.name || '未命名工具';
+            els.dupExistingMeta.textContent = `${existingTool.category || '未分类'} · ${existingTool.mode === 'code' ? '源码内嵌模式' : '相对路径模式'}`;
+
+            if (customHint) {
+                els.duplicateSubHint.textContent = customHint;
+            } else {
+                els.duplicateSubHint.textContent = '系统通过比对 HTML 源码内容发现两者代码完全一致（即使文件名不同），已自动拦截重复收录。';
+            }
+
+            els.btnForceSaveDuplicate.classList.toggle('hidden', !allowForceSave);
+            els.duplicateModal.classList.remove('hidden');
+
+            els.btnLocateDuplicateTool.onclick = () => {
+                els.duplicateModal.classList.add('hidden');
+                if (!els.toolModal.classList.contains('hidden')) {
+                    closeToolModal();
+                }
+                if (existingTool && existingTool.id) {
+                    state.selectedCategory = '__ALL__';
+                    state.searchQuery = '';
+                    els.searchInput.value = '';
+                    els.btnClearSearch.classList.add('hidden');
+                    renderCategoryDropdown();
+                    selectTool(existingTool.id);
+                }
+            };
+        }
+
+        function closeDuplicateModal() {
+            els.duplicateModal.classList.add('hidden');
+            state.pendingDuplicatePayload = null;
+        }
+
+        els.btnCloseDuplicateModal.addEventListener('click', closeDuplicateModal);
+        els.btnCancelDuplicateModal.addEventListener('click', closeDuplicateModal);
+        els.duplicateModal.addEventListener('click', (e) => {
+            if (e.target === els.duplicateModal) closeDuplicateModal();
+        });
+
+        els.btnForceSaveDuplicate.addEventListener('click', () => {
+            if (state.pendingDuplicatePayload) {
+                const payload = state.pendingDuplicatePayload;
+                closeDuplicateModal();
+                commitToolSave(payload);
+                closeToolModal();
+            }
+        });
+
+        // ==================== 分类下拉选择器与自定义分类管理 ====================
+        function renderCategoryDropdown() {
+            const totalCount = state.tools.length;
+            const pinnedCount = state.tools.filter(t => t.pinned).length;
+
+            let html = `
+                <option value="__ALL__" ${state.selectedCategory === '__ALL__' ? 'selected' : ''}>全部工具 (${totalCount})</option>
+                <option value="__PINNED__" ${state.selectedCategory === '__PINNED__' ? 'selected' : ''}>★ 我的收藏 (${pinnedCount})</option>
+            `;
+
+            state.categories.forEach(cat => {
+                const count = state.tools.filter(t => t.category === cat).length;
+                html += `<option value="${escapeHtml(cat)}" ${state.selectedCategory === cat ? 'selected' : ''}>${escapeHtml(cat)} (${count})</option>`;
+            });
+
+            els.categoryFilterSelect.innerHTML = html;
+            if (!['__ALL__', '__PINNED__', ...state.categories].includes(state.selectedCategory)) {
+                state.selectedCategory = '__ALL__';
+                els.categoryFilterSelect.value = '__ALL__';
+            }
+        }
+
+        els.categoryFilterSelect.addEventListener('change', (e) => {
+            state.selectedCategory = e.target.value;
+            renderToolList();
+        });
+
+        function openCategoryManager() {
+            renderCategoryManagerList();
+            els.inputNewCategoryGlobal.value = '';
+            els.categoryManagerModal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeCategoryManager() {
+            els.categoryManagerModal.classList.add('hidden');
+            renderCategoryDropdown();
+            renderToolList();
+        }
+
+        function renderCategoryManagerList() {
+            els.categoryManagerList.innerHTML = '';
+            if (state.categories.length === 0) {
+                els.categoryManagerList.innerHTML = `<div class="text-center text-xs text-slate-400 py-6">暂无自定义分类，请在上方添加</div>`;
+                return;
+            }
+
+            state.categories.forEach((cat, idx) => {
+                const count = state.tools.filter(t => t.category === cat).length;
+                const row = document.createElement('div');
+                row.className = 'flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700';
+                row.innerHTML = `
+                    <div class="flex items-center gap-2 min-w-0 flex-1">
+                        <span class="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">${escapeHtml(cat)}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 font-medium shrink-0">${count} 个工具</span>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button type="button" data-action="rename" data-idx="${idx}" title="重命名分类" class="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-slate-700 rounded-lg transition">
+                            <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" data-action="delete" data-idx="${idx}" title="删除分类" class="p-1.5 text-slate-500 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                    </div>
+                `;
+
+                row.querySelector('[data-action="rename"]').addEventListener('click', () => {
+                    const oldName = state.categories[idx];
+                    const nameSpan = row.querySelector('span.truncate');
+                    const input = document.createElement('input');
+                    input.type = 'text';
+                    input.value = oldName;
+                    input.className = 'w-full px-2 py-1 text-xs bg-white dark:bg-slate-900 border border-emerald-400 rounded text-slate-900 dark:text-slate-100 focus:outline-none';
+                    nameSpan.replaceWith(input);
+                    input.focus();
+                    input.select();
+
+                    const commitRename = () => {
+                        const nextName = input.value.trim();
+                        if (nextName && nextName !== oldName) {
+                            if (state.categories.includes(nextName)) {
+                                showToast('该分类名称已存在');
+                            } else {
+                                state.categories[idx] = nextName;
+                                state.tools.forEach(t => {
+                                    if (t.category === oldName) t.category = nextName;
+                                });
+                                if (state.selectedCategory === oldName) state.selectedCategory = nextName;
+                                saveAppData();
+                                showToast(`已将分类重命名为「${nextName}」`);
+                            }
+                        }
+                        renderCategoryManagerList();
+                    };
+
+                    input.addEventListener('blur', commitRename);
+                    input.addEventListener('keydown', (e) => {
+                        if (e.key === 'Enter') commitRename();
+                        if (e.key === 'Escape') renderCategoryManagerList();
+                    });
+                });
+
+                row.querySelector('[data-action="delete"]').addEventListener('click', () => {
+                    const targetCat = state.categories[idx];
+                    state.categories.splice(idx, 1);
+                    const fallbackCat = state.categories[0] || '实用小工具';
+                    if (state.categories.length === 0) state.categories.push(fallbackCat);
+                    state.tools.forEach(t => {
+                        if (t.category === targetCat) t.category = fallbackCat;
+                    });
+                    if (state.selectedCategory === targetCat) state.selectedCategory = '__ALL__';
+                    saveAppData();
+                    renderCategoryManagerList();
+                    showToast(`已删除分类「${targetCat}」，原属工具已归入「${fallbackCat}」`);
+                });
+
+                els.categoryManagerList.appendChild(row);
+            });
+            lucide.createIcons();
+        }
+
+        els.btnOpenCategoryManager.addEventListener('click', openCategoryManager);
+        els.btnCloseCatManager.addEventListener('click', closeCategoryManager);
+        els.btnDoneCatManager.addEventListener('click', closeCategoryManager);
+        els.categoryManagerModal.addEventListener('click', (e) => {
+            if (e.target === els.categoryManagerModal) closeCategoryManager();
+        });
+
+        els.btnAddCategoryGlobal.addEventListener('click', () => {
+            const val = els.inputNewCategoryGlobal.value.trim();
+            if (!val) {
+                showToast('请输入分类名称');
+                return;
+            }
+            if (state.categories.includes(val)) {
+                showToast('该分类已存在');
+                return;
+            }
+            state.categories.push(val);
+            saveAppData();
+            els.inputNewCategoryGlobal.value = '';
+            renderCategoryManagerList();
+            showToast(`已添加新分类「${val}」`);
+        });
+
+        // ==================== 工具列表渲染与卡片操作 ====================
+        function getFilteredTools() {
+            const q = state.searchQuery.trim().toLowerCase();
+            return state.tools.filter(tool => {
+                if (state.selectedCategory === '__PINNED__' && !tool.pinned) return false;
+                if (state.selectedCategory !== '__ALL__' && state.selectedCategory !== '__PINNED__' && tool.category !== state.selectedCategory) {
+                    return false;
+                }
+                if (!q) return true;
+                return (
+                    (tool.name && tool.name.toLowerCase().includes(q)) ||
+                    (tool.category && tool.category.toLowerCase().includes(q)) ||
+                    (tool.desc && tool.desc.toLowerCase().includes(q))
+                );
+            });
+        }
+
+        function renderToolList() {
+            const filtered = getFilteredTools();
+            els.toolListContainer.innerHTML = '';
+
+            if (filtered.length === 0) {
+                els.toolListContainer.innerHTML = `
+                    <div class="px-4 py-12 text-center text-xs text-slate-400 dark:text-slate-500 leading-relaxed">
+                        没有找到匹配的工具，请点击收录工具或者扫描目录进行工具导入。
+                    </div>
+                `;
+                return;
+            }
+
+            filtered.forEach((tool) => {
+                const isActive = tool.id === state.activeToolId;
+                const card = document.createElement('div');
+                card.className = `tool-card group relative p-2.5 rounded-xl cursor-pointer transition border ${
+                    isActive
+                        ? 'active bg-slate-900 dark:bg-emerald-950/60 text-white border-slate-900 dark:border-emerald-500/60 shadow-xs'
+                        : 'bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/80 text-slate-800 dark:text-slate-100 border-transparent hover:border-slate-200/80 dark:hover:border-slate-700'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-start gap-2.5">
+                        <div class="w-9 h-9 rounded-lg ${
+                            isActive
+                                ? 'bg-white/10 text-white'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100'
+                        } flex items-center justify-center text-lg shrink-0 mt-0.5">
+                            ${escapeHtml(tool.icon || '🛠️')}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center justify-between gap-1">
+                                <span class="text-xs font-bold truncate">${escapeHtml(tool.name)}</span>
+                                ${tool.pinned ? `<span class="text-amber-400 text-[11px] shrink-0" title="已收藏置顶">★</span>` : ''}
+                            </div>
+                            <p class="text-[11px] ${isActive ? 'text-slate-300' : 'text-slate-400'} truncate mt-0.5">
+                                ${escapeHtml(tool.desc || (tool.mode === 'path' ? tool.path : 'HTML 源码内嵌工具'))}
+                            </p>
+                            <div class="flex items-center justify-between gap-1 mt-2">
+                                <div class="flex items-center gap-1 min-w-0">
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded ${
+                                        isActive
+                                            ? 'bg-white/15 text-slate-200'
+                                            : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                                    } truncate">${escapeHtml(tool.category || '未分类')}</span>
+                                    <span class="text-[10px] px-1.5 py-0.5 rounded font-medium ${
+                                        tool.mode === 'code'
+                                            ? (isActive ? 'bg-emerald-500/30 text-emerald-200' : 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-600 dark:text-emerald-400')
+                                            : (isActive ? 'bg-blue-500/30 text-blue-200' : 'bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400')
+                                    }">${tool.mode === 'code' ? '内嵌' : '路径'}</span>
+                                </div>
+
+                                <div class="tool-card-actions flex items-center gap-0.5 shrink-0">
+                                    <button type="button" data-act="pin" title="${tool.pinned ? '取消收藏' : '置顶收藏'}" class="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${tool.pinned ? 'text-amber-400' : (isActive ? 'text-slate-300' : 'text-slate-400')}">
+                                        <i data-lucide="star" class="w-3 h-3 ${tool.pinned ? 'fill-current' : ''}"></i>
+                                    </button>
+                                    <button type="button" data-act="up" title="上移" class="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${isActive ? 'text-slate-300' : 'text-slate-400'}">
+                                        <i data-lucide="arrow-up" class="w-3 h-3"></i>
+                                    </button>
+                                    <button type="button" data-act="down" title="下移" class="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${isActive ? 'text-slate-300' : 'text-slate-400'}">
+                                        <i data-lucide="arrow-down" class="w-3 h-3"></i>
+                                    </button>
+                                    <button type="button" data-act="edit" title="编辑配置" class="p-1 rounded hover:bg-black/10 dark:hover:bg-white/10 ${isActive ? 'text-slate-300' : 'text-slate-400'}">
+                                        <i data-lucide="pencil" class="w-3 h-3"></i>
+                                    </button>
+                                    <button type="button" data-act="delete" title="移除工具" class="p-1 rounded hover:bg-rose-500/20 text-rose-400">
+                                        <i data-lucide="trash-2" class="w-3 h-3"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                card.addEventListener('click', (e) => {
+                    const btn = e.target.closest('button[data-act]');
+                    if (btn) {
+                        e.stopPropagation();
+                        handleToolCardAction(tool.id, btn.dataset.act);
+                        return;
+                    }
+                    selectTool(tool.id);
+                });
+
+                els.toolListContainer.appendChild(card);
+            });
+
+            lucide.createIcons();
+        }
+
+        function handleToolCardAction(toolId, action) {
+            const idx = state.tools.findIndex(t => t.id === toolId);
+            if (idx === -1) return;
+
+            if (action === 'pin') {
+                state.tools[idx].pinned = !state.tools[idx].pinned;
+                state.tools.sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0));
+                saveAppData();
+                renderCategoryDropdown();
+                renderToolList();
+                showToast(state.tools.find(t => t.id === toolId)?.pinned ? '已置顶收藏' : '已取消收藏');
+            } else if (action === 'up' && idx > 0) {
+                [state.tools[idx - 1], state.tools[idx]] = [state.tools[idx], state.tools[idx - 1]];
+                saveAppData();
+                renderToolList();
+            } else if (action === 'down' && idx < state.tools.length - 1) {
+                [state.tools[idx + 1], state.tools[idx]] = [state.tools[idx], state.tools[idx + 1]];
+                saveAppData();
+                renderToolList();
+            } else if (action === 'edit') {
+                openToolModal(toolId);
+            } else if (action === 'delete') {
+                const removedName = state.tools[idx].name;
+                state.tools.splice(idx, 1);
+                if (state.activeToolId === toolId) {
+                    state.activeToolId = state.tools.length > 0 ? state.tools[0].id : null;
+                }
+                saveAppData();
+                renderCategoryDropdown();
+                renderToolList();
+                if (state.activeToolId) {
+                    selectTool(state.activeToolId);
+                } else {
+                    renderEmptyViewport();
+                }
+                showToast(`已移除工具「${removedName}」`);
+            }
+        }
+
+        // ==================== 右侧主工作视口加载引擎 ====================
+        function renderEmptyViewport() {
+            els.headerToolIcon.textContent = '🧰';
+            els.headerToolTitle.textContent = '未选择工具';
+            els.headerToolDesc.textContent = '请从左侧工具箱中选择或扫描收录一个工具';
+            els.headerToolModeBadge.textContent = '就绪';
+            els.headerToolModeBadge.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-700 shrink-0';
+
+            els.fileMissingOverlay.classList.add('hidden');
+            els.emptyViewportState.classList.remove('hidden');
+            els.toolViewportFrame.removeAttribute('src');
+            els.toolViewportFrame.removeAttribute('srcdoc');
+        }
+
+        function selectTool(toolId) {
+            const tool = state.tools.find(t => t.id === toolId);
+            if (!tool) {
+                renderEmptyViewport();
+                return;
+            }
+
+            state.activeToolId = tool.id;
+            saveAppData();
+            renderToolList();
+
+            els.emptyViewportState.classList.add('hidden');
+            els.fileMissingOverlay.classList.add('hidden');
+
+            els.headerToolIcon.textContent = tool.icon || '🛠️';
+            els.headerToolTitle.textContent = tool.name;
+            els.headerToolDesc.textContent = tool.desc || (tool.mode === 'path' ? tool.path : 'HTML 源码内嵌模式');
+
+            if (tool.mode === 'code') {
+                els.headerToolModeBadge.textContent = '源码内嵌模式';
+                els.headerToolModeBadge.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 shrink-0';
+                els.toolViewportFrame.removeAttribute('src');
+                els.toolViewportFrame.srcdoc = tool.code || '<div style="padding:24px;font-family:sans-serif;color:#64748b;">暂无 HTML 源码内容</div>';
+            } else {
+                els.headerToolModeBadge.textContent = '相对路径模式';
+                els.headerToolModeBadge.className = 'hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 shrink-0';
+                loadIframeByPath(tool.path);
+            }
+        }
+
+        function loadIframeByPath(path) {
+            const cleanPath = (path || '').trim();
+            if (!cleanPath) {
+                showMissingFileOverlay('(未设置路径)');
+                return;
+            }
+
+            els.toolViewportFrame.removeAttribute('srcdoc');
+            els.toolViewportFrame.src = cleanPath;
+
+            // 本地 file:// 或同源路径探测
+            if (!/^https?:\/\//i.test(cleanPath)) {
+                fetch(cleanPath, { method: 'GET' })
+                    .then(res => {
+                        if (!res.ok) throw new Error('Not found');
+                    })
+                    .catch(() => {
+                        if (window.location.protocol !== 'file:') {
+                            showMissingFileOverlay(cleanPath);
+                        }
+                    });
+            }
+        }
+
+        function showMissingFileOverlay(pathStr) {
+            els.missingFilePathText.textContent = pathStr;
+            els.fileMissingOverlay.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        els.toolViewportFrame.addEventListener('error', () => {
+            const tool = state.tools.find(t => t.id === state.activeToolId);
+            if (tool && tool.mode === 'path') {
+                showMissingFileOverlay(tool.path);
+            }
+        });
+
+        els.btnRetryLoadFrame.addEventListener('click', () => {
+            if (state.activeToolId) selectTool(state.activeToolId);
+        });
+
+        els.btnSwitchToInlineMode.addEventListener('click', () => {
+            if (!state.activeToolId) return;
+            openToolModal(state.activeToolId, 'code');
+        });
+
+        els.btnEditCurrentTool.addEventListener('click', () => {
+            if (!state.activeToolId) {
+                openToolModal();
+                return;
+            }
+            openToolModal(state.activeToolId);
+        });
+
+        els.btnReloadTool.addEventListener('click', () => {
+            if (!state.activeToolId) return;
+            selectTool(state.activeToolId);
+            showToast('已刷新当前工具');
+        });
+
+        els.btnOpenNewTab.addEventListener('click', () => {
+            const tool = state.tools.find(t => t.id === state.activeToolId);
+            if (!tool) {
+                showToast('请先选择一个工具');
+                return;
+            }
+            if (tool.mode === 'code') {
+                const blob = new Blob([tool.code || ''], { type: 'text/html;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                window.open(url, '_blank', 'noopener');
+            } else if (tool.path) {
+                window.open(tool.path, '_blank', 'noopener');
+            }
+        });
+
+        // ==================== 新增 / 编辑工具弹窗逻辑 ====================
+        function initEmojiPicker() {
+            els.emojiPickerBar.innerHTML = '';
+            QUICK_EMOJIS.forEach(em => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = em;
+                btn.className = 'w-7 h-7 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 flex items-center justify-center text-sm transition';
+                btn.addEventListener('click', () => {
+                    els.inputToolIcon.value = em;
+                });
+                els.emojiPickerBar.appendChild(btn);
+            });
+        }
+
+        function populateModalCategorySelect(selectedCat = '') {
+            els.selectToolCategory.innerHTML = state.categories
+                .map(c => `<option value="${escapeHtml(c)}" ${c === selectedCat ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+                .join('');
+        }
+
+        function switchModalMode(mode) {
+            state.modalMode = mode;
+            if (mode === 'path') {
+                els.btnModePath.className = 'mode-switch-btn p-3 rounded-xl border-2 border-slate-900 dark:border-emerald-500 bg-slate-50 dark:bg-slate-800 text-left transition';
+                els.btnModeCode.className = 'mode-switch-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition';
+                els.panelModePath.classList.remove('hidden');
+                els.panelModeCode.classList.add('hidden');
+            } else {
+                els.btnModeCode.className = 'mode-switch-btn p-3 rounded-xl border-2 border-slate-900 dark:border-emerald-500 bg-slate-50 dark:bg-slate-800 text-left transition';
+                els.btnModePath.className = 'mode-switch-btn p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-left transition';
+                els.panelModeCode.classList.remove('hidden');
+                els.panelModePath.classList.add('hidden');
+            }
+        }
+
+        function updateCodeSizeIndicator() {
+            const len = (els.inputToolCode.value || '').length;
+            const kb = (len / 1024).toFixed(1);
+            els.codeSizeIndicator.textContent = len > 1024 ? `${kb} KB (${len} 字符)` : `${len} 字符`;
+        }
+
+        function openToolModal(editToolId = null, forceMode = null) {
+            state.editingToolId = editToolId;
+            els.quickNewCatWrapper.classList.add('hidden');
+            els.selectCatWrapper.classList.remove('hidden');
+
+            if (editToolId) {
+                const tool = state.tools.find(t => t.id === editToolId);
+                if (!tool) return;
+                els.modalTitleText.textContent = '编辑工具配置';
+                els.inputToolIcon.value = tool.icon || '🛠️';
+                els.inputToolName.value = tool.name || '';
+                populateModalCategorySelect(tool.category || state.categories[0]);
+                els.inputToolDesc.value = tool.desc || '';
+                els.inputToolPath.value = tool.path || '';
+                els.inputToolCode.value = tool.code || '';
+                switchModalMode(forceMode || tool.mode || 'path');
+            } else {
+                els.modalTitleText.textContent = '收录新工具';
+                els.inputToolIcon.value = '🛠️';
+                els.inputToolName.value = '';
+                populateModalCategorySelect(state.categories[0]);
+                els.inputToolDesc.value = '';
+                els.inputToolPath.value = '';
+                els.inputToolCode.value = '';
+                switchModalMode(forceMode || 'path');
+            }
+
+            updateCodeSizeIndicator();
+            els.toolModal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function closeToolModal() {
+            els.toolModal.classList.add('hidden');
+            state.editingToolId = null;
+        }
+
+        els.btnOpenAddModal.addEventListener('click', () => openToolModal());
+        els.btnCloseModal.addEventListener('click', closeToolModal);
+        els.btnCancelModal.addEventListener('click', closeToolModal);
+        els.toolModal.addEventListener('click', (e) => {
+            if (e.target === els.toolModal) closeToolModal();
+        });
+
+        els.btnModePath.addEventListener('click', () => switchModalMode('path'));
+        els.btnModeCode.addEventListener('click', () => switchModalMode('code'));
+        els.inputToolCode.addEventListener('input', updateCodeSizeIndicator);
+
+        // 弹窗内快捷新建分类
+        els.btnToggleQuickAddCat.addEventListener('click', () => {
+            els.selectCatWrapper.classList.add('hidden');
+            els.quickNewCatWrapper.classList.remove('hidden');
+            els.inputQuickNewCat.value = '';
+            els.inputQuickNewCat.focus();
+        });
+        els.btnCancelQuickCat.addEventListener('click', () => {
+            els.quickNewCatWrapper.classList.add('hidden');
+            els.selectCatWrapper.classList.remove('hidden');
+        });
+        els.btnConfirmQuickCat.addEventListener('click', () => {
+            const val = els.inputQuickNewCat.value.trim();
+            if (!val) {
+                showToast('请输入新分类名称');
+                return;
+            }
+            const cat = ensureCategoryExists(val);
+            saveAppData();
+            populateModalCategorySelect(cat);
+            els.quickNewCatWrapper.classList.add('hidden');
+            els.selectCatWrapper.classList.remove('hidden');
+            showToast(`已创建并选中分类「${cat}」`);
+        });
+
+        // 导入本地 .html 文件到源码框
+        function handleImportedHtmlText(fileName, content) {
+            if (isWorkbenchHtmlFile(content, fileName)) {
+                showToast(`已拦截：「${fileName}」是工作台主程序本身，不能作为普通工具套娃导入`);
+                return;
+            }
+
+            const dup = findDuplicateToolByCode(content, state.editingToolId);
+            if (dup) {
+                showDuplicateToolAlert(dup, {
+                    allowForceSave: false,
+                    customHint: `导入的文件「${fileName}」与工作台中已有的工具代码完全一致，无需重复添加。`
+                });
+                return;
+            }
+
+            els.inputToolCode.value = content;
+            updateCodeSizeIndicator();
+
+            if (!els.inputToolName.value.trim()) {
+                const meta = parseHtmlMetadata(content, fileName);
+                els.inputToolName.value = meta.title;
+                if (!els.inputToolDesc.value.trim() && meta.desc) {
+                    els.inputToolDesc.value = meta.desc;
+                }
+                if (meta.icon) els.inputToolIcon.value = meta.icon;
+            }
+            showToast(`已读取「${fileName}」源码`);
+        }
+
+        els.btnPickLocalHtmlFile.addEventListener('click', () => {
+            els.importHtmlFileInput.value = '';
+            els.importHtmlFileInput.click();
+        });
+
+        els.importHtmlFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => handleImportedHtmlText(file.name, String(reader.result || ''));
+            reader.readAsText(file, 'utf-8');
+        });
+
+        els.inputToolCode.addEventListener('dragover', (e) => e.preventDefault());
+        els.inputToolCode.addEventListener('drop', (e) => {
+            const file = e.dataTransfer?.files?.[0];
+            if (file && /\.html?$/i.test(file.name)) {
+                e.preventDefault();
+                const reader = new FileReader();
+                reader.onload = () => handleImportedHtmlText(file.name, String(reader.result || ''));
+                reader.readAsText(file, 'utf-8');
+            }
+        });
+
+        function commitToolSave(payload) {
+            if (state.editingToolId) {
+                const idx = state.tools.findIndex(t => t.id === state.editingToolId);
+                if (idx !== -1) {
+                    state.tools[idx] = { ...state.tools[idx], ...payload };
+                }
+                saveAppData();
+                renderCategoryDropdown();
+                selectTool(state.editingToolId);
+                showToast('工具配置已更新');
+            } else {
+                const newTool = {
+                    id: 'tool_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                    pinned: false,
+                    ...payload
+                };
+                state.tools.unshift(newTool);
+                saveAppData();
+                renderCategoryDropdown();
+                selectTool(newTool.id);
+                showToast(`已成功收录「${newTool.name}」`);
+            }
+        }
+
+        els.btnSaveTool.addEventListener('click', () => {
+            const name = els.inputToolName.value.trim();
+            if (!name) {
+                showToast('请输入工具名称');
+                els.inputToolName.focus();
+                return;
+            }
+
+            const mode = state.modalMode;
+            const path = els.inputToolPath.value.trim();
+            const code = els.inputToolCode.value;
+
+            if (mode === 'path' && !path) {
+                showToast('请输入相对路径或网页地址');
+                els.inputToolPath.focus();
+                return;
+            }
+            if (mode === 'code' && !code.trim()) {
+                showToast('请粘贴或导入 HTML 源码');
+                els.inputToolCode.focus();
+                return;
+            }
+
+            const category = ensureCategoryExists(els.selectToolCategory.value);
+            const payload = {
+                icon: els.inputToolIcon.value.trim() || '🛠️',
+                name,
+                category,
+                desc: els.inputToolDesc.value.trim(),
+                mode,
+                path,
+                code
+            };
+
+            if (mode === 'code') {
+                if (isWorkbenchHtmlFile(code)) {
+                    showToast('已拦截：检测到这是工作台主程序本身，不能套娃导入');
+                    return;
+                }
+                const dup = findDuplicateToolByCode(code, state.editingToolId);
+                if (dup) {
+                    showDuplicateToolAlert(dup, {
+                        allowForceSave: true,
+                        pendingPayload: payload
+                    });
+                    return;
+                }
+            } else if (mode === 'path') {
+                const lowerPath = path.toLowerCase();
+                const currentFile = (window.location.pathname.split('/').pop() || '').toLowerCase();
+                if ((currentFile && lowerPath.endsWith(currentFile)) || /(^|\/)(local_)?workbench\.html?$/i.test(lowerPath)) {
+                    showToast('已拦截：该路径指向工作台主程序本身，防止无限嵌套');
+                    return;
+                }
+            }
+
+            commitToolSave(payload);
+            closeToolModal();
+        });
+
+        // ==================== 智能目录扫描（优先首层 + 自动递归子文件夹） ====================
+        function parseHtmlMetadata(htmlText, fallbackFileName) {
+            let title = fallbackFileName.replace(/\.html?$/i, '');
+            let desc = '';
+            let icon = '🛠️';
+
+            try {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(htmlText, 'text/html');
+                const docTitle = doc.querySelector('title')?.textContent?.trim();
+                if (docTitle) title = docTitle;
+                const metaDesc = doc.querySelector('meta[name="description"]')?.getAttribute('content')?.trim();
+                if (metaDesc) desc = metaDesc;
+            } catch (e) {}
+
+            const lower = (title + ' ' + fallbackFileName).toLowerCase();
+            if (/gif|emoji|表情|视频|video|剪辑|媒体/.test(lower)) icon = '🎬';
+            else if (/docx|word|txt|pdf|excel|文档|办公|转换/.test(lower)) icon = '📄';
+            else if (/json|code|代码|格式化|开发|正则|base64/.test(lower)) icon = '🧹';
+            else if (/统计|图表|chart|计算|数据/.test(lower)) icon = '📊';
+            else if (/图片|image|裁剪|画图|压缩|色彩/.test(lower)) icon = '🖼️';
+            else if (/音乐|音频|mp3|audio/.test(lower)) icon = '🎵';
+
+            return { title, desc, icon };
+        }
+
+        async function triggerDirectoryScan() {
+            if (typeof window.showDirectoryPicker === 'function') {
+                try {
+                    const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+                    const collected = [];
+
+                    async function walkDirectory(handle, prefixParts) {
+                        for await (const [entryName, entryHandle] of handle.entries()) {
+                            if (entryName.startsWith('.')) continue;
+                            if (entryHandle.kind === 'file' && /\.html?$/i.test(entryName)) {
+                                const file = await entryHandle.getFile();
+                                collected.push({
+                                    file,
+                                    relParts: [...prefixParts, entryName]
+                                });
+                            } else if (entryHandle.kind === 'directory') {
+                                await walkDirectory(entryHandle, [...prefixParts, entryName]);
+                            }
+                        }
+                    }
+
+                    await walkDirectory(dirHandle, []);
+                    await processScannedHtmlEntries(dirHandle.name, collected);
+                    return;
+                } catch (err) {
+                    if (err && err.name === 'AbortError') return;
+                }
+            }
+
+            els.fallbackDirectoryInput.value = '';
+            els.fallbackDirectoryInput.click();
+        }
+
+        els.btnScanDirectory.addEventListener('click', triggerDirectoryScan);
+        els.btnRescanAnotherDir.addEventListener('click', triggerDirectoryScan);
+
+        els.fallbackDirectoryInput.addEventListener('change', async (e) => {
+            const fileList = Array.from(e.target.files || []);
+            if (fileList.length === 0) return;
+
+            const firstRel = fileList[0].webkitRelativePath || '';
+            const rootName = firstRel.split('/')[0] || '所选文件夹';
+            const collected = [];
+
+            fileList.forEach(file => {
+                if (!/\.html?$/i.test(file.name)) return;
+                const parts = (file.webkitRelativePath || file.name).split('/');
+                const relParts = parts.length > 1 ? parts.slice(1) : [file.name];
+                if (relParts.some(p => p.startsWith('.'))) return;
+                collected.push({ file, relParts });
+            });
+
+            await processScannedHtmlEntries(rootName, collected);
+        });
+
+        async function processScannedHtmlEntries(rootName, collected) {
+            if (collected.length === 0) {
+                showToast(`在「${rootName}」及其子文件夹中未找到任何 .html 文件`);
+                return;
+            }
+
+            const parsedEntries = [];
+            for (const entry of collected) {
+                const { file, relParts } = entry;
+                const depth = relParts.length - 1;
+                const subFolderName = depth > 0 ? relParts[relParts.length - 2] : '';
+                const relativeForWorkbench = './' + relParts.join('/');
+
+                const content = await file.text();
+                const isSelfWorkbench = isWorkbenchHtmlFile(content, file.name);
+                const meta = parseHtmlMetadata(content, file.name);
+                const dupTool = isSelfWorkbench ? null : findDuplicateToolByCode(content);
+
+                parsedEntries.push({
+                    id: 'scan_' + Math.random().toString(36).slice(2, 9),
+                    fileName: file.name,
+                    relativePath: relativeForWorkbench,
+                    depth,
+                    subFolderName,
+                    title: meta.title,
+                    desc: meta.desc || `扫描自 ${relativeForWorkbench}`,
+                    icon: isSelfWorkbench ? '🚫' : meta.icon,
+                    category: subFolderName || state.categories[0] || '实用小工具',
+                    code: content,
+                    isSelfWorkbench,
+                    duplicateWith: dupTool,
+                    selected: !dupTool && !isSelfWorkbench
+                });
+            }
+
+            // 同批次去重检测
+            const seenNorms = new Map();
+            parsedEntries.forEach(item => {
+                const norm = normalizeHtmlCode(item.code);
+                if (!item.isSelfWorkbench && !item.duplicateWith && norm) {
+                    if (seenNorms.has(norm)) {
+                        const firstTitle = seenNorms.get(norm);
+                        item.duplicateWith = { name: `${firstTitle}（同批次重复文件）` };
+                        item.selected = false;
+                    } else {
+                        seenNorms.set(norm, item.title);
+                    }
+                }
+            });
+
+            const rootFiles = parsedEntries.filter(i => i.depth === 0);
+            const selectableRootFiles = rootFiles.filter(i => !i.isSelfWorkbench);
+            const usedRecursiveFallback = selectableRootFiles.length === 0 && parsedEntries.length > 0;
+
+            state.scanData = {
+                rootName,
+                rootFiles,
+                allFiles: parsedEntries,
+                usedRecursiveFallback,
+                scope: usedRecursiveFallback ? 'recursive' : 'root'
+            };
+
+            els.scanRootFolderSubtitle.textContent = `目标目录：${rootName} · 共扫描到 ${parsedEntries.length} 个 HTML 文件`;
+            els.countRootFiles.textContent = rootFiles.length;
+            els.countAllFiles.textContent = parsedEntries.length;
+
+            if (usedRecursiveFallback) {
+                els.scanStrategyBanner.innerHTML = `
+                    <i data-lucide="git-branch" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+                    <span>首层目录未发现可用工具，已自动递归子文件夹找到 <strong>${parsedEntries.length}</strong> 个 HTML 文件</span>
+                `;
+            } else {
+                els.scanStrategyBanner.innerHTML = `
+                    <i data-lucide="folder-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
+                    <span>已在首层目录找到 <strong>${rootFiles.length}</strong> 个 HTML 文件（子目录共有 ${parsedEntries.length} 个）</span>
+                `;
+            }
+
+            updateScanScopeTabs();
+            renderScanFileList();
+            els.scanResultModal.classList.remove('hidden');
+            lucide.createIcons();
+        }
+
+        function getActiveScanList() {
+            return state.scanData.scope === 'root' ? state.scanData.rootFiles : state.scanData.allFiles;
+        }
+
+        function updateScanScopeTabs() {
+            if (state.scanData.scope === 'root') {
+                els.btnScanScopeRoot.className = 'px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition';
+                els.btnScanScopeRecursive.className = 'px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            } else {
+                els.btnScanScopeRecursive.className = 'px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs transition';
+                els.btnScanScopeRoot.className = 'px-2.5 py-1 rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition';
+            }
+        }
+
+        els.btnScanScopeRoot.addEventListener('click', () => {
+            state.scanData.scope = 'root';
+            updateScanScopeTabs();
+            renderScanFileList();
+        });
+
+        els.btnScanScopeRecursive.addEventListener('click', () => {
+            state.scanData.scope = 'recursive';
+            updateScanScopeTabs();
+            renderScanFileList();
+        });
+
+        function updateScanSelectionCounters() {
+            const list = getActiveScanList();
+            const selectableList = list.filter(i => !i.isSelfWorkbench);
+            const selectedCount = selectableList.filter(i => i.selected).length;
+            els.scanSelectedCount.textContent = selectedCount;
+            els.btnImportCountNum.textContent = selectedCount;
+            els.scanSelectAllCheckbox.checked = selectableList.length > 0 && selectedCount === selectableList.length;
+        }
+
+        function renderScanFileList() {
+            const list = getActiveScanList();
+            els.scanFileListContainer.innerHTML = '';
+
+            if (list.length === 0) {
+                els.scanFileListContainer.innerHTML = `
+                    <div class="py-10 text-center text-xs text-slate-400 space-y-2">
+                        <div>当前层级未找到 HTML 文件</div>
+                        <button type="button" id="btnSwitchRecursiveInline" class="px-3 py-1.5 bg-emerald-600 text-white rounded-lg font-semibold">
+                            切换查看全部子目录 (${state.scanData.allFiles.length})
+                        </button>
+                    </div>
+                `;
+                document.getElementById('btnSwitchRecursiveInline')?.addEventListener('click', () => {
+                    state.scanData.scope = 'recursive';
+                    updateScanScopeTabs();
+                    renderScanFileList();
+                });
+                updateScanSelectionCounters();
+                return;
+            }
+
+            list.forEach((item) => {
+                const row = document.createElement('div');
+                row.className = `p-3 rounded-xl border transition flex items-center justify-between gap-3 ${
+                    item.isSelfWorkbench
+                        ? 'bg-rose-50/60 dark:bg-rose-500/10 border-rose-200/80 dark:border-rose-500/30 opacity-85'
+                        : item.duplicateWith
+                            ? 'bg-amber-50/50 dark:bg-amber-500/5 border-amber-200/80 dark:border-amber-500/30'
+                            : 'bg-white dark:bg-slate-900 border-slate-200/80 dark:border-slate-800'
+                }`;
+
+                const catOptions = [...new Set([...state.categories, item.category])]
+                    .map(c => `<option value="${escapeHtml(c)}" ${c === item.category ? 'selected' : ''}>${escapeHtml(c)}</option>`)
+                    .join('');
+
+                row.innerHTML = `
+                    <label class="flex items-center gap-3 min-w-0 flex-1 ${item.isSelfWorkbench ? 'cursor-not-allowed' : 'cursor-pointer'}">
+                        <input type="checkbox" ${item.selected ? 'checked' : ''} ${item.isSelfWorkbench ? 'disabled' : ''} class="scan-item-chk rounded accent-emerald-600 w-4 h-4 shrink-0 disabled:opacity-40">
+                        <div class="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-base shrink-0">
+                            ${escapeHtml(item.icon)}
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">${escapeHtml(item.title)}</span>
+                                ${item.isSelfWorkbench ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-500/20 text-rose-700 dark:text-rose-300 font-semibold">工作台主程序 · 已自动跳过防套娃</span>` : ''}
+                                ${!item.isSelfWorkbench && item.subFolderName ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-300 font-medium">子目录: ${escapeHtml(item.subFolderName)}</span>` : ''}
+                                ${!item.isSelfWorkbench && item.duplicateWith ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 font-semibold">代码重复 · 已存在：【${escapeHtml(item.duplicateWith.name)}】</span>` : ''}
+                            </div>
+                            <div class="text-[11px] font-mono text-slate-400 truncate mt-0.5">${escapeHtml(item.relativePath)}</div>
+                        </div>
+                    </label>
+                    <div class="shrink-0">
+                        <select ${item.isSelfWorkbench ? 'disabled' : ''} class="scan-item-cat px-2 py-1 text-[11px] font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 focus:outline-none disabled:opacity-40">
+                            ${catOptions}
+                        </select>
+                    </div>
+                `;
+
+                row.querySelector('.scan-item-chk').addEventListener('change', (e) => {
+                    if (item.isSelfWorkbench) return;
+                    item.selected = e.target.checked;
+                    updateScanSelectionCounters();
+                });
+
+                row.querySelector('.scan-item-cat').addEventListener('change', (e) => {
+                    item.category = e.target.value;
+                });
+
+                els.scanFileListContainer.appendChild(row);
+            });
+
+            updateScanSelectionCounters();
+        }
+
+        els.scanSelectAllCheckbox.addEventListener('change', (e) => {
+            const checked = e.target.checked;
+            getActiveScanList().forEach(item => {
+                if (!item.isSelfWorkbench) {
+                    item.selected = checked;
+                }
+            });
+            renderScanFileList();
+        });
+
+        els.btnConfirmBatchImport.addEventListener('click', () => {
+            const selectedItems = getActiveScanList().filter(i => i.selected && !i.isSelfWorkbench);
+            if (selectedItems.length === 0) {
+                showToast('请至少勾选一个要收录的 HTML 工具');
+                return;
+            }
+
+            const importMode = els.scanImportModeSelect.value;
+            let firstNewId = null;
+
+            selectedItems.forEach(item => {
+                const cat = ensureCategoryExists(item.category);
+                const newTool = {
+                    id: 'tool_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+                    icon: item.icon,
+                    name: item.title,
+                    category: cat,
+                    desc: item.desc,
+                    mode: importMode,
+                    path: item.relativePath,
+                    code: item.code,
+                    pinned: false
+                };
+                if (!firstNewId) firstNewId = newTool.id;
+                state.tools.unshift(newTool);
+            });
+
+            saveAppData();
+            renderCategoryDropdown();
+            els.scanResultModal.classList.add('hidden');
+            if (firstNewId) selectTool(firstNewId);
+            showToast(`成功批量收录 ${selectedItems.length} 个工具`);
+        });
+
+        function closeScanModal() {
+            els.scanResultModal.classList.add('hidden');
+        }
+        els.btnCloseScanModal.addEventListener('click', closeScanModal);
+        els.btnCancelScanModal.addEventListener('click', closeScanModal);
+        els.scanResultModal.addEventListener('click', (e) => {
+            if (e.target === els.scanResultModal) closeScanModal();
+        });
+
+        // ==================== JSON 导出备份与导入恢复 ====================
+        els.btnExportJson.addEventListener('click', () => {
+            const backup = {
+                version: 4,
+                exportedAt: new Date().toISOString(),
+                brandTitle: state.brandTitle,
+                brandSubtitle: state.brandSubtitle,
+                categories: state.categories,
+                tools: state.tools
+            };
+            const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `workbench_backup_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+            showToast('已导出工作台 JSON 备份文件');
+        });
+
+        els.btnImportJsonTrigger.addEventListener('click', () => {
+            els.importJsonInput.value = '';
+            els.importJsonInput.click();
+        });
+
+        els.importJsonInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                try {
+                    const parsed = JSON.parse(String(reader.result || '{}'));
+                    if (!Array.isArray(parsed.tools)) {
+                        throw new Error('无效的备份文件格式');
+                    }
+                    if (parsed.brandTitle) state.brandTitle = parsed.brandTitle;
+                    if (parsed.brandSubtitle) state.brandSubtitle = parsed.brandSubtitle;
+                    if (Array.isArray(parsed.categories) && parsed.categories.length > 0) {
+                        state.categories = parsed.categories;
+                    }
+                    state.tools = parsed.tools;
+                    state.tools.forEach(t => ensureCategoryExists(t.category));
+                    state.activeToolId = state.tools.length > 0 ? state.tools[0].id : null;
+
+                    saveAppData();
+                    renderBrandHeader();
+                    renderCategoryDropdown();
+                    renderToolList();
+                    if (state.activeToolId) {
+                        selectTool(state.activeToolId);
+                    } else {
+                        renderEmptyViewport();
+                    }
+                    showToast(`已成功恢复 ${state.tools.length} 个工具`);
+                } catch (err) {
+                    showToast('导入失败：JSON 备份文件格式不正确');
+                }
+            };
+            reader.readAsText(file, 'utf-8');
+        });
+
+        // ==================== 搜索、侧边栏折叠、主题切换与初始化启动 ====================
+        els.searchInput.addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            els.btnClearSearch.classList.toggle('hidden', !state.searchQuery);
+            renderToolList();
+        });
+
+        els.btnClearSearch.addEventListener('click', () => {
+            state.searchQuery = '';
+            els.searchInput.value = '';
+            els.btnClearSearch.classList.add('hidden');
+            renderToolList();
+        });
+
+        els.btnToggleSidebar.addEventListener('click', () => {
+            state.sidebarCollapsed = !state.sidebarCollapsed;
+            if (state.sidebarCollapsed) {
+                els.sidebar.classList.remove('w-80');
+                els.sidebar.classList.add('w-0', 'opacity-0', 'overflow-hidden', 'border-r-0');
+            } else {
+                els.sidebar.classList.remove('w-0', 'opacity-0', 'overflow-hidden', 'border-r-0');
+                els.sidebar.classList.add('w-80');
+            }
+        });
+
+        els.btnResetDefault.addEventListener('click', () => {
+            state.brandTitle = '我的离线工具箱';
+            state.brandSubtitle = 'Local Workbench · 纯本地运行';
+            state.tools = [];
+            state.categories = structuredClone(DEFAULT_CATEGORIES);
+            state.activeToolId = null;
+            state.selectedCategory = '__ALL__';
+            saveAppData();
+            renderBrandHeader();
+            renderCategoryDropdown();
+            renderToolList();
+            renderEmptyViewport();
+            showToast('已清空并重置工作台');
+        });
+
+        els.btnThemeToggleSidebar.addEventListener('click', toggleTheme);
+        els.btnThemeToggleHeader.addEventListener('click', toggleTheme);
+
+        let toastTimer = null;
+        function showToast(msg) {
+            els.toastText.textContent = msg;
+            els.toastContainer.classList.remove('opacity-0', 'translate-y-2');
+            els.toastContainer.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                els.toastContainer.classList.remove('opacity-100', 'translate-y-0');
+                els.toastContainer.classList.add('opacity-0', 'translate-y-2');
+            }, 3000);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // ==================== 启动工作台 ====================
+        initEmojiPicker();
+        initAppData();
+        renderCategoryDropdown();
+        renderToolList();
+        if (state.activeToolId) {
+            selectTool(state.activeToolId);
+        } else {
+            renderEmptyViewport();
+        }
+    </script>
+</body>
+</html>
