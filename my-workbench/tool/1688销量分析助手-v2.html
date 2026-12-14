@@ -1,0 +1,392 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="读取旺店通订单，按前 7 个自然日筛选 1688 销量、识别集中大单，查看款号及尺码补货优先级。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'unsafe-inline';style-src 'unsafe-inline'">
+<title>1688 销量分析助手</title>
+<style>
+*{box-sizing:border-box}body{--ink:#162f33;--dim:#66797e;--teal:#06765f;--soft:#e2f5ed;--line:#dce6e3;--bg:#f4f7f7;--card:#fff;margin:0;font:14px/1.6 system-ui,"Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg)}
+main{width:min(1320px,95%);margin:26px auto}h1,h2,p{margin:0}h1{font-size:26px;letter-spacing:.4px}h2{font-size:16px}p,small,label{color:var(--dim)}button,input,select{font:inherit;color:inherit;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 12px;min-width:0}button,select,summary{cursor:pointer}button{font-weight:550}button:hover{color:var(--teal);background:var(--soft)}button:disabled{opacity:.45;cursor:default}button:focus-visible,input:focus,select:focus{outline:2px solid var(--teal)}
+.flex,header,.line,nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.line{justify-content:space-between}header{margin-bottom:21px}
+.brand{font-weight:700;font-size:12px;letter-spacing:1px;color:var(--teal);margin-bottom:4px}
+.btn,.btn:hover{padding:11px 19px;color:white;background:var(--teal);border:0}.btn:hover{filter:brightness(1.09)}
+.box,.metric{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:20px;box-shadow:0 2px 5px #13432b03}
+.setup{display:grid;grid-template-columns:1.1fr 1fr;gap:24px}
+#drop{border:1.5px dashed #89bdad;background:#f5fcf8;padding:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:185px;gap:8px;border-radius:12px;text-align:center}
+#drop.over,#drop:hover{background:var(--soft);border-color:var(--teal)}#drop strong{font-size:16px;overflow-wrap:anywhere;max-width:100%}#drop small{font-weight:400}
+svg{width:42px;height:42px;fill:none;stroke:var(--teal);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#period{color:var(--teal);font-weight:650;font-size:17px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:13px 0}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px}label>*{color:var(--ink);width:100%}
+details{margin-top:9px;color:var(--dim);font-size:13px}summary{color:var(--teal);font-weight:550}
+.metrics{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:17px 0}
+.metric{display:flex;flex-direction:column;align-items:start;text-align:left;padding:15px 18px;font-weight:450;color:var(--dim)}.metric b{font-weight:680;color:var(--ink);font-size:27px;line-height:1.55}
+#buy b{color:var(--teal)}#watch b{color:#a5610c}#bulk b{color:#b13e39}.metric small{font-size:12px}
+#note,#error{margin:13px 0;border-radius:9px;padding:12px 16px;background:#fff4df;color:#825119;white-space:pre-line}#error{background:#fff0ef;color:#a02f29}
+nav{border-bottom:1px solid var(--line);margin-bottom:16px;gap:6px}nav button{border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--dim);padding:10px 16px;font-size:15px}nav .active{border-color:var(--teal);color:var(--teal)}
+.scroll{overflow:auto;max-height:60vh;margin:14px 0;border:1px solid var(--line);border-radius:9px}table{border-collapse:separate;border-spacing:0;text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap;width:100%;font-size:13px}
+th,td{padding:12px 13px;border-bottom:1px solid var(--line);background:var(--card)}
+th{position:sticky;top:0;z-index:2;background:#eef4f3;color:#445e61;font-weight:600;cursor:pointer}th:first-child,td:first-child{position:sticky;left:0;z-index:1;font-weight:650}th:first-child{z-index:3}tr:hover td{background:#f4faf7}
+.wrap{white-space:normal;min-width:290px;overflow-wrap:anywhere}
+.text{border:none;color:var(--teal);padding:0;background:none}.badge{display:inline-block;border-radius:6px;padding:3px 8px;font-weight:600;background:#f1f3f5;color:#556572}
+.green{background:#dcf5e9;color:#09674f}.amber{background:#fff1ce;color:#895504}.red{background:#fee4e2;color:#a43132}
+#blank{padding:45px 10px;text-align:center}#q{width:min(220px,100%)}[hidden]{display:none!important}
+.footer{font-size:12px;margin-top:15px;text-align:center}#subtitle{font-size:13px}
+@media(max-width:950px){.setup{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(3,1fr)}.metric{padding:12px}#drop{min-height:135px;padding:14px}}
+@media(max-width:570px){.metrics,.fields{grid-template-columns:1fr 1fr}.box{padding:13px}nav button{padding:8px 6px;font-size:13px}.metric small{font-size:11px}.metric b{font-size:23px}h1{font-size:22px}#period{font-size:15px}.setup{gap:14px}th,td{padding:9px}}
+
+.upload{min-width:0}#drop{width:100%;min-height:155px}#files{max-height:135px;overflow:auto}#files div{display:flex;align-items:center;gap:9px;padding:6px 4px;border-bottom:1px solid var(--line);font-size:12px}#files span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#files button{padding:3px 7px;color:#a43132}
+.fields{grid-template-columns:1fr 1.55fr}nav button{padding:10px 12px}#subtitle{flex:1;min-width:200px}.wrap{min-width:150px}.amount{font-weight:700;color:var(--teal)}.metric:disabled{opacity:.75}#note{font-size:13px}select{padding-inline:7px}
+@media(max-width:1080px){.setup{grid-template-columns:1fr}#drop{min-height:115px;padding:11px}}
+@media(max-width:570px){.fields{grid-template-columns:1fr}nav button{padding:9px 6px}.metrics{gap:7px}}
+</style></head><body><main>
+<header><div><div class="brand">长清工具箱　 /　 电商运营</div><h1>1688 销量分析助手</h1><p>旺店通订单 · 按下单时间统计前 7 个完整自然日</p></div><div class="flex"><button id="clear" disabled>清空数据</button><button class="btn" id="export" disabled>导出完整分析表 ↓</button></div></header>
+<section class="box setup">
+<div class="upload"><input type="file" id="file" multiple hidden accept=".xlsx">
+<button id="drop"><svg viewBox="0 0 36 36"><path d="M7 28V8q0-4 4-4h10l8 8v16q0 4-4 4H11q-4 0-4-4ZM21 4v8h8M18 26V15m-5 5 5-5 5 5"/></svg><strong id="filename">选择或拖入多个旺店通订单表</strong><small id="fileinfo">可多选、追加 .xlsx　·　重复订单自动去重</small></button><div id="files"></div></div>
+<div><div class="line"><span id="period"></span><button id="now" class="text">恢复今天</button></div>
+<div class="fields"><label>基准日期（不含当天）<input type="date" id="base"></label><label>销量口径<select id="scope"><option value="all">已发货 + 已付待发 + 客户已取消</option><option selected value="paid">已发货 + 已付待发</option><option value="sent">仅已发货</option><option value="cancel">客户已取消</option></select></label>
+<label>1688 店铺<select id="shops"><option value="">全部店铺</option></select></label>
+<label>补货建议<input disabled value="近 7 天件数 × 2"></label></div>
+<details><summary>补货判断规则与大单设置</summary><div class="fields"><label>单笔同款大单门槛（件）<input type="number" id="limit" min="1" max="99999" value="30"></label><label>集中占比门槛（%）<input type="number" id="ratio" min="1" max="100" value="50"></label></div>
+<p>非取消销量满 10 件、3 天、3 单且至少 2 个 SKU 动销才优先补货。集中大单先核实。补货建议按所选口径计算。</p></details>
+</div></section>
+<div role="alert" id="error" hidden></div>
+<div class="metrics"><button class="metric" id="qty"><span>统计件数 / 件</span><b>—</b><small>查看每日销量</small></button>
+<button class="metric" id="order"><span>订单数 / 笔</span><b>—</b><small>查看每日订单</small></button>
+<button class="metric" id="buy"><span>优先补货 / 款</span><b>—</b><small>核对现有库存</small></button>
+<button class="metric" id="watch"><span>需要观察 / 款</span><b>—</b><small>重点观察 + 继续观察</small></button>
+<button class="metric" id="bulk"><span>大单核实 / 款</span><b>—</b><small>排查集中采购</small></button></div>
+<div id="note" hidden></div>
+<section class="box">
+<nav id="tabs"></nav>
+<div class="line"><p id="subtitle"></p><div class="flex"><input type="search" placeholder="搜索款号、颜色或尺码" id="q"><select id="filter"></select><button class="text" id="restore">重置筛选</button></div></div>
+<div class="scroll" id="scroll"><table><thead id="head"></thead><tbody id="body"></tbody></table><p id="blank">上传文件后，点击款号即可查看具体颜色和尺码。</p></div>
+<div class="line"><small id="status" role="status"></small><button class="text" id="more" hidden>显示更多</button></div></section>
+<p class="footer">建议件数 = 所选口径近 7 天件数 × 2，未扣库存及在途。导出包含全部款号和 SKU。</p>
+</main><script>
+const view=a=>new DataView(a.buffer,a.byteOffset,a.byteLength);
+async function unzip(buffer){
+ const a=new Uint8Array(buffer),d=view(a),r=i=>d.getUint16(i,true),l=i=>d.getUint32(i,true),decode=b=>new TextDecoder().decode(b);
+ let i=a.length-22;while(i>=0&&i>a.length-65600&&l(i)!==0x06054b50)i--;
+ if(i<0||l(i)!==0x06054b50)throw Error('请上传旺店通导出的 .xlsx 文件，旧版 .xls 请先另存为 .xlsx');
+ const files=new Map();let cap=0;
+ for(let n=r(i+10),p=l(i+16);n--;){
+  if(l(p)!==0x02014b50)throw Error('文件目录不完整');
+  let name=decode(a.subarray(p+46,p+46+r(p+28))),z=l(p+42),start=z+30+r(z+26)+r(z+28);
+  files.set(name,{start,bytes:l(p+20),size:l(p+24),method:r(p+10)});p+=46+r(p+28)+r(p+30)+r(p+32)
+ }
+ return {files,async read(name){
+  if(!files.has(name))return '';
+  let {start,bytes,size,method}=files.get(name);if((cap+=size)>128*1024*1024)throw Error('文件展开后超过 128 MB，请分批导出');
+  let b=a.subarray(start,start+bytes);
+  if(method===8){
+   let ds;try{ds=new DecompressionStream('deflate-raw')}catch{throw Error('请用新版 Edge 或 Chrome 打开本工具')}
+   b=new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(ds)).arrayBuffer())
+  }else if(method)throw Error('工作簿已加密或压缩方式不受支持');
+  if(b.length!==size)throw Error('文件解压失败，请重新导出');
+  return decode(b)
+ }}
+}
+const unxml=s=>s.replace(/&(amp|lt|gt|apos|quot|#x[\da-fA-F]+|#\d+);/g,(_,k)=>k[0]==='#'?String.fromCodePoint(k[1]==='x'?parseInt(k.slice(2),16):Number(k.slice(1))):({amp:'&',lt:'<',gt:'>',apos:"'",quot:'"'})[k]);
+const rich=s=>[...s.matchAll(/<t(?:\s[^>]*?)?(?<!\/)>([\s\S]*?)<\/t>/g)].map(m=>unxml(m[1])).join('');
+const clean=v=>String(v??'').trim();
+async function parse(buffer){
+ let zip=await unzip(buffer),ss=await zip.read('xl/sharedStrings.xml'),strings=Array.from(ss.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g),m=>rich(m[1])),result=[],found=0;
+ for(let path of zip.files.keys()){
+  if(!/^xl\/worksheets\/sheet\d+\.xml$/.test(path))continue;
+  let xml=await zip.read(path),ix=null,seq=0;
+  for(let row of xml.matchAll(/<row\b([^>]*?)(?<!\/)>([\s\S]*?)<\/row>/g)){
+   let vals=[],line=Number(/\br="(\d+)"/.exec(row[1])?.[1]||seq+1);seq++;
+   for(let c of row[2].matchAll(/<c\b([^>]*?)(?<!\/)>([\s\S]*?)<\/c>/g)){
+    let col=/\br="([A-Z]+)\d+"/.exec(c[1])?.[1],i=col?[...col].reduce((s,k)=>s*26+k.charCodeAt(0)-64,0)-1:vals.length;
+    let type=/\bt="([^"]+)"/.exec(c[1])?.[1],v=/<v\b[^>]*>([^<]*)<\/v>/.exec(c[2])?.[1]??'';
+    vals[i]=clean(type==='s'&&v!==''?strings[Number(v)]:type==='inlineStr'?rich(c[2]):unxml(v))
+   }
+   if(!ix){
+    const headers=vals.map(v=>v?.replace(/[\s（）()]/g,''));
+    const col=(...labels)=>headers.findIndex(x=>labels.includes(x));
+    const map={date:col('下单时间','下单日期','订单创建时间'),status:col('订单状态','交易状态'),paid:col('付款时间','支付时间'),detail:col('商品明细SKU编码','商品明细','SKU明细'),platform:col('平台','平台名称'),shop:col('店铺','店铺名称'),id:col('系统订单号'),ord:col('平台订单号','订单编号','订单号'),before:col('取消前SKU总数','取消前商品总数'),kinds:col('取消前SKU种类数'),reason:col('取消原因'),qty:col('SKU总数'),refund:col('退款状态','售后状态'),type:col('订单类型'),buyer:col('买家ID','买家账号','买家会员名','昵称')};
+    if(map.date>=0&&map.detail>=0&&map.status>=0){ix=map;found++}
+    continue
+   }
+   if(!vals.some(Boolean))continue;
+   const obj={line:path.split('/').pop().slice(0,-4)+' 第'+line+'行',hasPay:ix.paid>=0,hasPlatform:ix.platform>=0,hasRefund:ix.refund>=0};
+   for(const [key,index] of Object.entries(ix))obj[key]=vals[index]||'';
+   if(obj.date!=='下单时间')result.push(obj)
+  }
+ }
+ if(!found)throw Error('未找到「下单时间」「订单状态」「商品明细（SKU编码）」三列，请上传旺店通全部订单 XLSX。');
+ if(!result.length)throw Error('订单表没有数据。');
+ return result
+}
+const DAY=86400000,iso=t=>new Date(t).toISOString().slice(0,10),today=()=>iso(Date.now()+8*3600000);
+function dateKey(v){
+ if(/^\d{5}(?:\.\d+)?$/.test(v))return iso((Math.floor(+v)-25569)*DAY);
+ let m=/^(\d{4})[-年/.](\d{1,2})[-月/.](\d{1,2})/.exec(v);
+ if(!m)return '';
+ let key=m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+ return isFinite(Date.parse(key))&&iso(Date.parse(key))===key?key:''
+}
+function period(base){return Array.from({length:7},(_,i)=>iso(Date.parse(base)+(i-7)*DAY))}
+function detail(v){
+ let parts=v.split(/[;；\n]+/).map(clean).filter(Boolean);if(!parts.length)return null;
+ let out=[];
+ for(let p of parts){
+  const m=/^(.+?)--(.+)-([^-*]+?)\s*[*×]\s*(\d+)(?:\.0+)?$/.exec(p);
+  if(!m||!Number.isSafeInteger(+m[4]))return null;
+  let [style,color,size]=m.slice(1,4).map(t=>t.trim().toUpperCase());
+  if(!style||!color||!size)return null;
+  out.push({style,color,size,code:style+'--'+color+'-'+size,q:+m[4]})
+ }
+ return out
+}
+const inc=(map,k,v)=>map.set(k,(map.get(k)||0)+v),pct=x=>Math.round(x*1000)/10+'%',maxVal=m=>Array.from(m.values()).reduce((x,y)=>Math.max(x,y),0);
+const blank=()=>({units:0,pending:0,days:new Map(),orders:new Map(),buyers:new Map(),known:0,sku:new Map(),zero:0});
+const modes={all:'已发货 + 已付待发 + 客户已取消',paid:'已发货 + 已付待发',sent:'仅已发货',cancel:'客户已取消'};
+const steps=['优先补货','重点观察','大单核实','继续观察','暂不补货','仅取消','待核实'];
+function analyse(raw,base,shop='',scope='paid',bulk=30,ratio=50){
+ const dates=period(base),start=dates[0],end=dates[6],seen=new Map(),issues=[],days=dates.map(date=>({date,ids:new Set(),units:0})),styles=new Map(),lines=new Set(),coverage=new Set();
+ let matched=0,duplicates=0,conflicts=0,unknownQty=0,unclear=0,pending=0,sent=0,cancel=0,missingId=0;
+ const blank=()=>({units:0,live:0,ids:new Set(),orders:new Map(),days:new Set(),buyers:new Map(),byDate:dates.map(()=>({ids:new Set(),units:0})),sku:new Map()});
+ for(const r of raw){
+  if(r.hasPlatform&&!/1688|阿里巴巴/.test(r.platform)||shop&&r.shop!==shop)continue;
+  const d=dateKey(r.date);
+  if(!d){issues.push(r.line+' 下单日期无效');continue}
+  if(d<start||d>end)continue;
+  matched++;coverage.add(d);
+  const key=JSON.stringify([r.shop,r.id?'系统':r.ord?'平台':'行',r.id||r.ord||r.line]);
+  if(seen.has(key)){
+   duplicates++;
+   if(['date','status','paid','detail','ord','before','refund','qty'].some(k=>seen.get(key)[k]!==r[k])){conflicts++;issues.push(r.line+' 与先前记录不同，采用后导入的记录。')}
+  }
+  seen.set(key,{...r,d})
+ }
+ for(const r of seen.values()){
+  let cancelled=/已取消|客户取消|买家取消/.test(r.status)&&!/商家取消|卖家取消|商家主动|卖家主动/.test(r.reason+r.status);
+  let shipped=/已发货|已签收|交易成功|已完成|已出库|已送达/.test(r.status)&&!/未发货|部分发货/.test(r.status);
+  if(cancelled){
+   if(!['all','cancel'].includes(scope))continue
+  }else{
+   if(scope==='cancel'||/取消|关闭|作废|交易失败|已退款|退货完成/.test(r.status)||/补发|重发|换货|赠品/.test(r.type))continue;
+   if(/退款成功|退款中|退货中|售后中|部分退款|已全额退款|全额退货/.test(r.refund+r.status)){issues.push(r.line+' 涉及退款，已排除');continue}
+   if(!shipped&&(scope==='sent'||!r.paid||/^0|未付|^-$/.test(r.paid)||/待付款|未付款/.test(r.status)))continue;
+   if(!shipped&&!/待处理|待发货|待审核|已审核|待配货|配货中|待出库|递交中|已付款|部分发货|待打印|待验货|已支付/.test(r.status)){issues.push(r.line+' 状态待确认');continue}
+  }
+  let items=detail(r.detail),n=items?.reduce((a,x)=>a+x.q,0)||0;
+  const di=dates.indexOf(r.d),day=days[di],id=JSON.stringify([r.shop,r.ord||r.id||r.line]);
+  if(cancelled){
+   let orig=Number(r.before);
+   if(Number.isSafeInteger(orig)&&orig>0&&orig!==n){
+    n=orig;
+    const unique=[...new Map((items||[]).map(x=>[x.code,x])).values()];
+    if(unique.length===1&&(!+r.kinds||+r.kinds===1))items=[{...unique[0],q:n}];
+    else if(unique.length===n&&+r.kinds===n)items=unique.map(x=>({...x,q:1}));
+    else{
+     let style=unique.length&&unique.every(x=>x.style===unique[0].style)&&(!+r.kinds||+r.kinds===unique.length)?unique[0].style:'款号待核实';
+     items=[{style,color:'—',size:'尺码待核实',code:style+'（未分配）',q:n,unknown:true}];unclear+=n
+    }
+   }
+   if(!n){unknownQty++;day.ids.add(id);lines.add(id);issues.push(r.line+' 缺取消前数量，只计订单笔数');continue}
+  }else if(!items||(r.qty!==''&&r.qty!=null&&+r.qty!==n)){issues.push(r.line+' 商品明细与总数不符或格式异常，已排除');continue}
+  if(!n)continue;
+  if(!r.id&&!r.ord)missingId++;
+  lines.add(id);day.ids.add(id);day.units+=n;
+  if(cancelled)cancel+=n;else if(shipped)sent+=n;else pending+=n;
+  for(const x of items){
+   if(!x.q)continue;
+   if(!styles.has(x.style))styles.set(x.style,{...blank(),name:x.style});
+   const s=styles.get(x.style);
+   if(!s.sku.has(x.code))s.sku.set(x.code,{...blank(),...x});
+   for(const g of [s,s.sku.get(x.code)]){
+    g.units+=x.q;g.ids.add(id);g.byDate[di].ids.add(id);g.byDate[di].units+=x.q;
+    if(cancelled)continue;
+    g.live+=x.q;g.days.add(r.d);inc(g.orders,id,x.q);
+    if(r.buyer&&!/[＊*•…]|匿名|隐私|脱敏/.test(r.buyer))inc(g.buyers,r.buyer,x.q)
+   }
+  }
+ }
+ const sorted=[...styles.values()];
+ for(const s of sorted){
+  const n=s.live,top=maxVal(s.orders),buyer=maxVal(s.buyers),d=s.days.size,k=s.orders.size;
+  s.skus=[...s.sku.values()].sort((a,b)=>b.live-a.live||b.units-a.units);
+  s.action=!n?5:top>=bulk||n>=5&&Math.max(top,buyer)*100>=n*ratio?2:n>=10&&d>=3&&k>=3&&s.skus.filter(x=>x.live).length>=2?0:n>=5?1:n>=2?3:4;
+  s.reason=[d+' 天有成交，先查库存',d<3?'成交集中在 '+d+' 天':'观察后续成交',buyer>top&&buyer*100>=n*ratio?'同一买家 '+buyer+' 件':'单笔最高 '+top+' 件','近 7 天成交较少','仅成交 1 件','取消记录，不采购'][s.action];
+  if(s.units>n&&n)s.reason+='，另含取消 '+(s.units-n)+' 件'
+ }
+ sorted.sort((a,b)=>a.action-b.action||b.units-a.units);
+ const stylesOut=[],skus=[],plan=[];
+ for(const s of sorted){
+  stylesOut.push([s.name,steps[s.action],s.ids.size,s.units,s.units*2,s.reason]);
+  for(const x of s.skus){
+   const tag=x.unknown?'待核实':!x.live?'仅取消':s.action===0?(x.days.size>=2&&x.orders.size>=2?'优先补货':'继续观察'):steps[s.action];
+   skus.push([s.name,x.color,x.size,tag,x.ids.size,x.units,x.units*2]);
+   plan.push([tag,x.code,x.units,x.units*2,x.units-x.live])
+  }
+ }
+ plan.sort((a,b)=>steps.indexOf(a[0])-steps.indexOf(b[0])||b[2]-a[2]);
+ const units=sent+pending+cancel,orders=lines.size,gaps=dates.filter(d=>!coverage.has(d));
+ const notes=[['统计时间',start+' 至 '+end+'，按北京时间下单日期，排除基准日。'],['销量口径',modes[scope]+'。已发货 '+sent+' 件，已付待发 '+pending+' 件，取消 '+cancel+' 件。'],['筛选结果','区间内 '+matched+' 行，去重 '+duplicates+' 行，计入 '+orders+' 笔、'+units+' 件。'],['多文件去重','按店铺和系统订单号去重，缺失时用平台号。冲突采用后导入记录。按平台单号计笔数，缺失用系统号。'+(missingId?'有 '+missingId+' 行无订单号，按行计数。':'')],['客户已取消','采用已取消状态，排除明确标注商家取消的记录。若无原因，无法确认发起方。按取消前 SKU 总数还原。'],['取消明细','单一 SKU 或能确认每款各 1 件时还原。无法分配的 '+unclear+' 件单列待核实。缺数量 '+unknownQty+' 笔不计件。'],['补货建议','所选口径近 7 天件数 × 2。未扣库存和在途，含取消时是需求参考，不能直接采购。'],['优先补货','不含取消的销量至少 10 件、3 天、3 单、2 个 SKU。具体 SKU 至少 2 天、2 单。'],['观察','其余 5 件以上重点观察，2–4 件继续观察，1 件暂不补货。'],['大单核实','同款单笔达到 '+bulk+' 件，或至少售 5 件且最大单或可识别买家占比达到 '+ratio+'%。脱敏昵称不合并。'],['覆盖范围',gaps.length?'以下日期无原始记录，请核对文件：'+gaps.join('、'):'7 天均有订单记录。'],...issues.map(t=>['核对',t])];
+ return {start,end,sorted,days,orders,units,sent,pending,cancel,duplicates,conflicts,matched,unknownQty,unclear,issues,gaps,scope,focus:sorted.filter(s=>!s.action).length,watch:sorted.filter(s=>[1,3].includes(s.action)).length,risk:sorted.filter(s=>s.action===2).length,sheets:[
+ ['款号补货关注',['款号','判断','订单数（笔）','7 天件数','补货建议（件）','原因'],stylesOut],
+ ['具体SKU补货关注',['款号','颜色','尺码','判断','订单数（笔）','7 天件数','补货建议（件）'],skus],
+ ['补货建议',['判断','完整 SKU','7 天件数','建议件数（×2）','其中取消（件）'],plan],
+ ['每日销量汇总',['下单日期','订单数（笔）','总件数（件）'],days.map(d=>[d.date,d.ids.size,d.units])],
+ ['分析说明',['项目','说明'],notes]]}
+}
+const table=Array.from({length:256},(_,i)=>{for(let j=0;j<8;j++)i=(i>>>1)^((i&1)?0xedb88320:0);return i>>>0});
+function record(...fields){let data=new Uint8Array(fields.reduce((n,f)=>n+(Array.isArray(f)?4:2),0)),v=new DataView(data.buffer),p=0;for(let f of fields){if(Array.isArray(f)){v.setUint32(p,f[0],true);p+=4}else{v.setUint16(p,f,true);p+=2}}return data}
+function workbook(r){
+ let parts=[],dir=[],offset=0,total=0,count=0,enc=new TextEncoder();
+ function add(path,s){
+  const fn=enc.encode(path),b=enc.encode(s),n=b.length;let crc=-1;
+  for(let x of b)crc=(crc>>>8)^table[(crc^x)&255];
+  let fields=[20,2048,0,0,33,[~crc],[n],[n],fn.length,0];
+  parts.push(record([0x04034b50],...fields),fn,b);dir.push(record([0x02014b50],20,...fields,0,0,0,[0],[offset]),fn);
+  offset+=30+fn.length+n;total+=46+fn.length;count++
+ }
+ const xml=v=>String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main',rel='http://schemas.openxmlformats.org/officeDocument/2006/relationships',pkg='http://schemas.openxmlformats.org/package/2006/relationships';
+ const each=f=>r.sheets.map((s,i)=>f(i+1,s[0])).join('');
+ const ct=(path,type)=>'<Override PartName="/xl/'+path+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+type+'+xml"/>';
+ add('[Content_Types].xml','<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+ct('workbook','sheet.main')+ct('styles','styles')+each(i=>ct('worksheets/sheet'+i,'worksheet'))+'</Types>');
+ const link=(i,type,target)=>'<Relationship Id="rId'+i+'" Type="'+rel+'/'+type+'" Target="'+target+'"/>';
+ add('_rels/.rels','<Relationships xmlns="'+pkg+'">'+link(1,'officeDocument','xl/workbook.xml')+'</Relationships>');
+ add('xl/workbook.xml','<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets>'+each((i,name)=>'<sheet name="'+name+'" sheetId="'+i+'" r:id="rId'+i+'"/>')+'</sheets></workbook>');
+ add('xl/_rels/workbook.xml.rels','<Relationships xmlns="'+pkg+'">'+each(i=>link(i,'worksheet','worksheets/sheet'+i+'.xml'))+link(6,'styles','styles.xml')+'</Relationships>');
+ const palette=['125C55','CFF4E3','FFEDBE','FFE0DD','E2EEFF','ECEFF3','F3F8F7'];
+ add('xl/styles.xml','<styleSheet xmlns="'+ns+'"><fonts count="2">'+['203038','FFFFFF'].map((c,i)=>'<font><name val="Microsoft YaHei"/><sz val="10"/><color rgb="FF'+c+'"/>'+(i?'<b/>':'')+'</font>').join('')+'</fonts><fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+palette.map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/></patternFill></fill>').join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">'+[0,2,3,4,5,6,7,8].map(i=>'<xf numFmtId="0" fontId="'+(i===2?1:0)+'" fillId="'+i+'" borderId="0" xfId="0" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+ r.sheets.forEach(([name,h,rows],k)=>{
+  const col=i=>String.fromCharCode(65+i),width=h.map((t,i)=>k===4?(i?87:21):t==='原因'?45:t==='完整 SKU'?38:t==='款号'?23:20);
+  let sheet='<worksheet xmlns="'+ns+'"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'+width.map((w,i)=>'<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>').join('')+'</cols><sheetData>';
+  [h,...rows].forEach((row,i)=>{
+   sheet+='<row r="'+(i+1)+'" ht="'+(!i?30:k===4?46:k===0?37:23)+'" customHeight="1">';
+   row.forEach((v,j)=>{
+    const level={'A':2,'B':3,'C':5,'D':6,'优先补货':2,'优先核库存':2,'重点观察':3,'继续观察':5,'观察':5,'大单核实':4,'待核实':4,'仅取消':6,'暂不补货':6};
+    let style=!i?1:level[v]||((i%2===0)?7:0);
+    sheet+='<c r="'+col(j)+(i+1)+'" s="'+style+'" '+(typeof v==='number'?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+xml(v)+'</t></is>')+'</c>'
+   });sheet+='</row>'
+  });
+  add('xl/worksheets/sheet'+(k+1)+'.xml',sheet+'</sheetData><autoFilter ref="A1:'+col(h.length-1)+(rows.length+1)+'"/></worksheet>')
+ });
+ return new Blob([...parts,...dir,record([0x06054b50],0,0,count,count,[total],[offset],0)],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})
+}
+const $=id=>document.getElementById(id),tabs=['款号补货关注','具体 SKU 补货关注','补货建议','每日销量汇总','分析说明'];
+let batch=[],report,tab=0,sort=-1,dir=1,limit=100,manual=false,style='',dayKey=null,busy=false,failures=[];
+function node(tag,parent,v=''){let el=document.createElement(tag);el.textContent=v;parent.append(el);return el}
+function msg(id,t){$(id).textContent=t;$(id).hidden=!t}
+function jump(i,f='',name='',day=null){
+ tab=i;style=name;dayKey=day;sort=-1;limit=100;
+ $('q').value=style;$('q').hidden=i>=3;$('filter').hidden=i>=3;
+ $('filter').replaceChildren(new Option('全部判断',''));
+ if(i<3&&report){
+  const actions=report.sheets[i][2].map(r=>r[[1,3,0][i]]);
+  for(const t of [...steps,'需要观察'])if(actions.includes(t)||t==='需要观察'||t===f)$('filter').add(new Option(t,t))
+ }
+ $('filter').value=f;$('restore').textContent=day?'查看全店每日汇总':'重置筛选';
+ [...$('tabs').children].forEach((b,j)=>b.classList.toggle('active',j===i));
+ $('scroll').scrollTop=0;$('scroll').scrollLeft=0;paint()
+}
+function paint(){
+ $('head').replaceChildren();$('body').replaceChildren();$('more').hidden=true;$('blank').hidden=false;
+ if(!report){$('subtitle').textContent='等待导入订单';$('status').textContent='';$('blank').textContent='导入后，点击款号查看颜色和尺码，点击件数查看每日出单。';return}
+ let [,h,all]=report.sheets[tab],q=$('q').value.toUpperCase().trim(),f=$('filter').value;
+ if(dayKey)all=dayKey.byDate.map((d,i)=>[report.days[i].date,d.ids.size,d.units]);
+ let rows=all.filter(row=>{
+  const a=row[[1,3,0][tab]];
+  if(f==='需要观察'?![steps[1],steps[3]].includes(a):f&&a!==f)return false;
+  return style?row[0]===style:!q||row.join(' ').toUpperCase().includes(q)
+ });
+ if(sort>=0)rows.sort((a,b)=>dir*(typeof a[sort]==='number'?a[sort]-b[sort]:String(a[sort]).localeCompare(String(b[sort]),'zh-CN',{numeric:true})));
+ $('subtitle').textContent=['点款号看 SKU，点件数看每日出单','点击件数查看该 SKU 的每日订单与件数','建议件数 = 近 7 天件数 × 2，先看判断再下单',(dayKey?.code||dayKey?.name||'全店')+' · '+(dayKey?.ids.size??report.orders)+' 笔 / '+(dayKey?.units??report.units)+' 件','当前统计口径及核对项'][tab];
+ const tr=node('tr',$('head'));
+ h.forEach((v,i)=>{let th=node('th',tr,v+(sort===i?(dir===1?' ↑':' ↓'):''));th.onclick=()=>{dir=i===sort?-dir:-1;sort=i;paint()}});
+ for(const row of rows.slice(0,limit)){
+  const tr=node('tr',$('body'));
+  row.forEach((v,i)=>{
+   const td=node('td',tr);
+   if(tab===0&&i===0){let b=node('button',td,v);b.className='text';b.onclick=()=>jump(1,'',v)}
+   else if((tab===0||tab===1)&&h[i]==='7 天件数'){
+    let b=node('button',td,v+' 件');b.className='text';b.onclick=()=>{let g=report.sorted.find(t=>t.name===row[0]);jump(3,'','',tab===0?g:g.skus.find(x=>x.color===row[1]&&x.size===row[2]))}
+   }
+   else if(h[i]==='判断')node('span',td,v).className='badge '+(v.startsWith('优先')?'green':v.includes('核实')?'red':v.includes('观察')?'amber':'');
+   else td.textContent=v;
+   if(h[i]==='原因'||(tab===4&&i===1))td.className='wrap';
+   if(h[i].includes('建议'))td.className='amount'
+  })
+ }
+ $('blank').hidden=!!rows.length;$('blank').textContent='当前条件下没有匹配记录。';$('more').hidden=rows.length<=limit;
+ $('status').textContent='显示 '+Math.min(limit,rows.length)+' / '+rows.length+' 条　·　点击表头排序'
+}
+function update(){
+ let notes=[],errors=[...failures];report=null;
+ try{
+  if(!$('base').value)throw Error('请选择基准日期。');
+  const base=$('base').value,dates=period(base);$('period').textContent=dates[0]+' 至 '+dates[6];
+  if(!$('limit').value||!$('ratio').value||!$('limit').checkValidity()||!$('ratio').checkValidity())throw Error('请检查大单门槛和占比。');
+  if(batch.length){
+   const r=analyse(batch.flatMap(f=>f.rows),base,$('shops').value,$('scope').value,+$('limit').value,+$('ratio').value);report=r;
+   if(!r.matched)notes.push('所选日期无 1688 记录，请调整基准日期或补充文件。');
+   else {
+    if(r.duplicates)notes.push('已去重 '+r.duplicates+' 行'+(r.conflicts?'，其中 '+r.conflicts+' 行有变化，保留后导入记录。':'。'));
+    if(r.gaps.length)notes.push('未找到记录：'+r.gaps.join('、')+'。');
+    if(['cancel','all'].includes(r.scope))notes.push('已取消按订单状态统计，发起方可能不明。含取消 '+r.cancel+' 件'+(r.unclear?'，其中 '+r.unclear+' 件无法分配到具体尺码':'')+'。含取消的建议量仅供参考。');
+    if(r.issues.length)notes.push('有 '+r.issues.length+' 条记录需核对，详见分析说明。');
+    if(batch.some(f=>f.rows.some(t=>!t.hasPlatform)))notes.push('部分表缺少平台列，请确认只包含 1688 订单。')
+   }
+  }
+ }catch(e){errors.push(e.message)}
+ msg('error',errors.join('\n'));msg('note',notes.join('\n'));
+ $('export').disabled=busy||!report?.matched;$('clear').disabled=busy||(!batch.length&&!failures.length);
+ ['qty','order','buy','watch','bulk'].forEach((id,i)=>{$(id).querySelector('b').textContent=report?[report.units,report.orders,report.focus,report.watch,report.risk][i]:'—';$(id).disabled=!report});
+ jump(tab)
+}
+function refresh(){
+ const selected=$('shops').value;
+ $('shops').replaceChildren(new Option('全部店铺',''));
+ const names=new Set();
+ $('files').replaceChildren();
+ batch.forEach((f,i)=>{
+  for(let r of f.rows)if(r.shop&&(!r.hasPlatform||/1688|阿里巴巴/.test(r.platform)))names.add(r.shop);
+  const line=node('div',$('files'));node('span',line,f.name).title=f.name;node('small',line,f.rows.length+' 行');
+  const remove=node('button',line,'移除');remove.onclick=()=>{if(busy)return;batch.splice(i,1);failures=[];refresh()}
+ });
+ for(const name of names)$('shops').add(new Option(name,name));
+ if(names.has(selected))$('shops').value=selected;
+ $('filename').textContent=batch.length?'已导入 '+batch.length+' 个文件 · 点击继续添加':'选择或拖入多个旺店通订单表';
+ $('fileinfo').textContent='支持多选和追加 .xlsx · 自动去重';
+ update()
+}
+async function loadFiles(input){
+ if(busy)return;
+ const files=Array.from(input);if(!files.length)return;
+ busy=true;failures=[];$('drop').disabled=$('export').disabled=$('clear').disabled=true;
+ if(!manual)$('base').value=today();
+ try{
+  for(const [i,f] of files.entries()){
+   $('fileinfo').textContent='正在读取 '+(i+1)+' / '+files.length;
+   try{
+    if(!/\.xlsx$/i.test(f.name))throw Error('请选择 .xlsx 格式');
+    const rows=await parse(await f.arrayBuffer());
+    if(rows.some(r=>!r.id&&!r.ord)&&batch.length||batch.some(b=>b.rows.some(r=>!r.id&&!r.ord)))throw Error('存在缺少订单号的记录，无法安全合并，请检查原表。');
+    if(!rows.some(r=>!r.hasPlatform||/1688|阿里巴巴/.test(r.platform)))throw Error('未找到 1688 平台记录');
+    for(let r of rows)r.line=f.name+' '+r.line;
+    batch.push({name:f.name,rows})
+   }catch(e){failures.push('未导入 '+f.name+'：'+e.message)}
+  }
+ }finally{busy=false;$('drop').disabled=false;$('file').value='';tab=0;refresh()}
+}
+tabs.forEach((t,i)=>node('button',$('tabs'),t).onclick=()=>jump(i));
+$('file').onchange=e=>loadFiles(e.target.files);$('drop').onclick=()=>$('file').click();
+document.ondragover=e=>{e.preventDefault();$('drop').classList.add('over')};document.ondragleave=()=>$('drop').classList.remove('over');document.ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');loadFiles(e.dataTransfer.files)};
+$('clear').onclick=()=>{batch=[];failures=[];tab=0;refresh()};$('base').onchange=()=>{manual=true;update()};$('now').onclick=()=>{manual=false;$('base').value=today();update()};
+for(let id of ['shops','scope','limit','ratio'])$(id).onchange=update;
+$('filter').onchange=()=>{limit=100;paint()};$('q').oninput=()=>{style='';limit=100;paint()};
+$('restore').onclick=()=>jump(tab);$('more').onclick=()=>{limit+=100;paint()};
+$('buy').onclick=()=>jump(0,steps[0]);$('watch').onclick=()=>jump(0,'需要观察');$('bulk').onclick=()=>jump(0,steps[2]);$('order').onclick=$('qty').onclick=()=>jump(3);
+$('export').onclick=()=>{
+ if(!report||busy)return;
+ try{const a=node('a',document.body);a.href=URL.createObjectURL(workbook(report));a.download='1688销量分析_'+report.start+'至'+report.end+'_'+modes[report.scope].replaceAll(' ','')+'.xlsx';a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+ catch(e){msg('error','导出失败：'+e.message)}
+};
+$('base').value=today();update();
+setInterval(()=>{if(!manual&&$('base').value!==today()){$('base').value=today();update()}},60000);
+</script></body></html>
